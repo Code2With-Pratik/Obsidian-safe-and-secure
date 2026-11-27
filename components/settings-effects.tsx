@@ -9,7 +9,11 @@ import { applyGlassIntensity } from "@/lib/glass";
 /**
  * Applies live appearance settings to the document:
  *  - accent  → rewrites the `--primary` / `--ring` HSL tokens app-wide
+<<<<<<< HEAD
  *  - glass   → updates the material tokens without rendering the app tree
+=======
+ *  - glass   → sets app-wide blur and opacity variables for glass surfaces
+>>>>>>> c87b8a4884f3227b0c385f481ff39a1391903f2f
  *  - reduce-motion → toggles a `.reduce-motion` class
  */
 export function SettingsEffects() {
@@ -50,12 +54,21 @@ export function SettingsEffects() {
     }
   }, [font]);
 
+<<<<<<< HEAD
   React.useEffect(() => {
     applyGlassIntensity(useSettingsStore.getState().glass);
     return useSettingsStore.subscribe((state, previous) => {
       if (state.glass !== previous.glass) applyGlassIntensity(state.glass);
     });
   }, []);
+=======
+  // Zero is opaque with no blur; 100 is fully transparent with maximum blur.
+  React.useEffect(() => {
+    const root = document.documentElement;
+    root.style.setProperty("--glass-blur-scale", String(glass / 80));
+    root.style.setProperty("--glass-opacity", String((100 - glass) / 100));
+  }, [glass]);
+>>>>>>> c87b8a4884f3227b0c385f481ff39a1391903f2f
 
   // Reduce motion → CSS class (kills CSS animations/transitions).
   React.useEffect(() => {

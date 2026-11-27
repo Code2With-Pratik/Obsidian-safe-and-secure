@@ -314,7 +314,28 @@ function SettingsContent() {
                     <FontDropdown value={s.font} onChange={s.setFont} />
                   </Setting>
 
+<<<<<<< HEAD
                   <GlassIntensitySetting />
+=======
+                  <Setting
+                    label={t("Glass intensity")}
+                    sub={t("0% is solid with no blur; 100% is fully transparent with maximum blur.")}
+                  >
+                    <div className="flex items-center gap-3">
+                      <Slider
+                        value={[s.glass]}
+                        onValueChange={(v) => s.setGlass(v[0])}
+                        min={0}
+                        max={100}
+                        step={5}
+                        className="w-40"
+                      />
+                      <span className="text-xs text-muted-foreground tabular-nums w-8 text-right">
+                        {s.glass}%
+                      </span>
+                    </div>
+                  </Setting>
+>>>>>>> c87b8a4884f3227b0c385f481ff39a1391903f2f
 
                   <Setting label={t("Reduce motion")} sub={t("Disable parallax and float animations.")}>
                     <Switch checked={s.reduceMotion} onCheckedChange={s.setReduceMotion} />

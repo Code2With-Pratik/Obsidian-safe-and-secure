@@ -29,6 +29,7 @@
     --ring: 262 83% 58%;
     --radius: 0.85rem;
 
+<<<<<<< HEAD
     /* The static values match the persisted 80% default before hydration. */
     --glass-intensity: 0.8;
     --glass-optics: 0.896;
@@ -45,15 +46,25 @@
     --glass-outer-shadow: 0 10px 26px -15px hsl(230 30% 6% / var(--glass-shadow-alpha));
     --mobile-nav-clearance: calc(4.9rem + env(safe-area-inset-bottom, 0px));
     --app-viewport-height: 100vh;
+=======
+    /* Glass tokens */
+    --glass-border: 0 0% 100% / 0.75;
+    --glass-stroke: 240 10% 92% / 0.7;
+    --glass-opacity: 0.2;
+    --glass-blur-scale: 1;
+>>>>>>> c87b8a4884f3227b0c385f481ff39a1391903f2f
 
     --font-sans: var(--font-arima, system-ui), "Segoe UI", sans-serif;
     --font-display: var(--font-sans);
     --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
+<<<<<<< HEAD
   }
 
   @supports (height: 100dvh) {
     :root { --app-viewport-height: 100dvh; }
+=======
+>>>>>>> c87b8a4884f3227b0c385f481ff39a1391903f2f
   }
 
   .dark {
@@ -77,6 +88,7 @@
     --input: 240 14% 22%;
     --ring: 262 90% 68%;
 
+<<<<<<< HEAD
     --glass-surface-color: 230 18% 8%;
     --glass-surface-alpha: calc(0.95 - 0.07 * var(--glass-optics));
     --glass-border-color: 225 32% 85%;
@@ -84,6 +96,10 @@
     --glass-highlight-alpha: calc(0.08 + 0.17 * var(--glass-optics));
     --glass-reflection-strength: calc(0.018 + 0.045 * var(--glass-optics));
     --glass-shadow-alpha: calc(0.28 + 0.16 * var(--glass-optics));
+=======
+    --glass-border: 0 0% 30% / 0.55;
+    --glass-stroke: 0 0% 22% / 0.7;
+>>>>>>> c87b8a4884f3227b0c385f481ff39a1391903f2f
   }
 
   * {
@@ -120,6 +136,7 @@
 }
 
 @layer components {
+<<<<<<< HEAD
   /* Background layers and edge highlights composite under fully opaque content. */
   :is(.glass, .glass-strong, .glass-subtle, .glass-chrome, .glass-floating, .glass-composer) {
     --material-alpha: var(--glass-surface-alpha);
@@ -139,6 +156,36 @@
   .glass-strong {
     --material-alpha: min(1, var(--glass-surface-alpha) + 0.095);
     --material-shadow: 0 18px 50px -18px hsl(230 30% 6% / var(--glass-shadow-alpha));
+=======
+  /* Glassmorphism surfaces — iOS / VisionOS-inspired vibrancy */
+  .glass {
+    background: hsl(var(--card) / var(--glass-opacity, 0.2));
+    backdrop-filter: blur(calc(28px * var(--glass-blur-scale, 1))) saturate(180%) contrast(110%);
+    -webkit-backdrop-filter: blur(calc(28px * var(--glass-blur-scale, 1))) saturate(180%) contrast(110%);
+    border: 1px solid color-mix(in srgb, hsl(var(--glass-border)) calc(var(--glass-opacity, 0.2) * 100%), transparent);
+    box-shadow:
+      0 10px 40px -8px color-mix(in srgb, rgba(0, 0, 0, 0.22) calc(var(--glass-opacity, 0.2) * 100%), transparent),
+      0 1px 0 0 color-mix(in srgb, rgba(255, 255, 255, 0.04) calc(var(--glass-opacity, 0.2) * 100%), transparent),
+      inset 0 1px 0 0 color-mix(in srgb, rgba(255, 255, 255, 0.10) calc(var(--glass-opacity, 0.2) * 100%), transparent),
+      inset 0 -1px 0 0 color-mix(in srgb, rgba(0, 0, 0, 0.06) calc(var(--glass-opacity, 0.2) * 100%), transparent);
+  }
+
+  .dark .glass,
+  .dark .glass-strong,
+  .dark .glass-subtle {
+    border-color: color-mix(in srgb, hsl(var(--glass-border)) calc(var(--glass-opacity, 0.2) * 100%), transparent);
+  }
+
+  .glass-strong {
+    background: hsl(var(--card) / var(--glass-opacity, 0.2));
+    backdrop-filter: blur(calc(40px * var(--glass-blur-scale, 1))) saturate(190%) contrast(115%);
+    -webkit-backdrop-filter: blur(calc(40px * var(--glass-blur-scale, 1))) saturate(190%) contrast(115%);
+    border: 1px solid color-mix(in srgb, hsl(var(--glass-stroke)) calc(var(--glass-opacity, 0.2) * 100%), transparent);
+    box-shadow:
+      0 24px 60px -16px color-mix(in srgb, rgba(0, 0, 0, 0.45) calc(var(--glass-opacity, 0.2) * 100%), transparent),
+      inset 0 1px 0 0 color-mix(in srgb, rgba(255, 255, 255, 0.12) calc(var(--glass-opacity, 0.2) * 100%), transparent),
+      inset 0 -1px 0 0 color-mix(in srgb, rgba(0, 0, 0, 0.08) calc(var(--glass-opacity, 0.2) * 100%), transparent);
+>>>>>>> c87b8a4884f3227b0c385f481ff39a1391903f2f
   }
 
   .glass-chrome {
@@ -158,6 +205,7 @@
 
   /* Child surfaces borrow the parent material, using a tint without a second filter. */
   .glass-subtle {
+<<<<<<< HEAD
     --material-reflection: calc(var(--glass-reflection-strength) * 0.55);
     --material-shadow: 0 0 0 transparent;
     background-color: hsl(var(--glass-surface-color) / 0.84);
@@ -196,6 +244,41 @@
     :is(.glass, .glass-strong, .glass-subtle, .glass-chrome, .glass-floating, .glass-composer) {
       border-color: CanvasText;
     }
+=======
+    background: hsl(var(--card) / var(--glass-opacity, 0.2));
+    backdrop-filter: blur(calc(20px * var(--glass-blur-scale, 1))) saturate(160%);
+    -webkit-backdrop-filter: blur(calc(20px * var(--glass-blur-scale, 1))) saturate(160%);
+    border: 1px solid color-mix(in srgb, hsl(var(--border) / 0.5) calc(var(--glass-opacity, 0.2) * 100%), transparent);
+    box-shadow:
+      inset 0 1px 0 0 color-mix(in srgb, rgba(255, 255, 255, 0.06) calc(var(--glass-opacity, 0.2) * 100%), transparent);
+  }
+
+  .glass,
+  .glass-strong,
+  .glass-subtle,
+  [class*="backdrop-blur-"] {
+    transition:
+      backdrop-filter 200ms ease,
+      -webkit-backdrop-filter 200ms ease,
+      background-color 200ms ease,
+      border-color 200ms ease,
+      box-shadow 200ms ease;
+  }
+
+  /* iOS specular highlight — a thin gloss across the top edge of any glass surface */
+  .glass-specular { position: relative; }
+  .glass-specular::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background:
+      linear-gradient(180deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.04) 18%, transparent 40%);
+    mix-blend-mode: overlay;
+    opacity: calc(0.85 * var(--glass-opacity, 0.2));
+    transition: opacity 200ms ease;
+>>>>>>> c87b8a4884f3227b0c385f481ff39a1391903f2f
   }
 
   /* Aurora background canvas */
@@ -332,6 +415,14 @@
 @layer utilities {
   .text-balance { text-wrap: balance; }
   .text-pretty { text-wrap: pretty; }
+
+  [class*="backdrop-blur-"][class*="bg-card"] {
+    background-color: hsl(var(--card) / var(--glass-opacity, 0.2));
+  }
+
+  [class*="backdrop-blur-"][class*="bg-background"] {
+    background-color: hsl(var(--background) / var(--glass-opacity, 0.2));
+  }
 
   .text-readable-accent {
     color: color-mix(in srgb, hsl(var(--primary)) 48%, hsl(var(--foreground)));

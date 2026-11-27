@@ -71,8 +71,15 @@ const config: Config = {
         "3xl": "calc(var(--radius) + 12px)"
       },
       backdropBlur: {
-        xs: "2px",
-        "4xl": "72px"
+        DEFAULT: "calc(8px * var(--glass-blur-scale, 1))",
+        xs: "calc(2px * var(--glass-blur-scale, 1))",
+        sm: "calc(4px * var(--glass-blur-scale, 1))",
+        md: "calc(12px * var(--glass-blur-scale, 1))",
+        lg: "calc(16px * var(--glass-blur-scale, 1))",
+        xl: "calc(24px * var(--glass-blur-scale, 1))",
+        "2xl": "calc(40px * var(--glass-blur-scale, 1))",
+        "3xl": "calc(64px * var(--glass-blur-scale, 1))",
+        "4xl": "calc(72px * var(--glass-blur-scale, 1))"
       },
       backgroundImage: {
         "gradient-radial": "radial-gradient(var(--tw-gradient-stops))",
