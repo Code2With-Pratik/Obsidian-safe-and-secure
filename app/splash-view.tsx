@@ -1,7 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Sparkles } from "lucide-react";
+import {
+  ArrowRight,
+  MessagesSquare,
+  Shapes,
+  ShieldCheck,
+  Sparkles,
+  Video
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { StaticNovaMascot } from "@/components/nova-mascot-art";
 import { LanguageThemeSwitcher } from "@/components/language-theme-switcher";
@@ -39,9 +46,9 @@ export default function SplashPage() {
                 <ArrowRight className="motion-safe:transition-transform motion-safe:group-hover:translate-x-1" />
               </Link>
             </Button>
-            <Button asChild size="xl" variant="glass" className="h-auto min-h-14 whitespace-normal py-3">
+            <Button asChild size="xl" variant="glass" className="group h-auto min-h-14 whitespace-normal py-3">
               <Link href="/login">
-                <Sparkles className="mr-1" />
+                <Sparkles className="mr-1 motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:rotate-12 motion-safe:group-hover:scale-110" />
                 {t("I already have an account")}
               </Link>
             </Button>
@@ -81,25 +88,49 @@ export default function SplashPage() {
           </div>
 
           <div className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-            <article className="glass rounded-3xl p-6">
+            <article className="group glass rounded-3xl p-6 transition-colors hover:border-primary/40">
+              <div className="mb-5 grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary transition-colors group-hover:bg-primary/15">
+                <MessagesSquare
+                  aria-hidden="true"
+                  className="size-6 motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:-translate-y-1 motion-safe:group-hover:scale-110"
+                />
+              </div>
               <h3 className="font-semibold">{t("Real-time conversations")}</h3>
               <p className="mt-3 text-sm leading-6 text-muted-foreground">
                 {t("Exchange direct, group, channel, and secret messages with presence, typing indicators, reactions, replies, polls, attachments, and scheduled delivery.")}
               </p>
             </article>
-            <article className="glass rounded-3xl p-6">
+            <article className="group glass rounded-3xl p-6 transition-colors hover:border-primary/40">
+              <div className="mb-5 grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary transition-colors group-hover:bg-primary/15">
+                <Video
+                  aria-hidden="true"
+                  className="size-6 motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:rotate-6 motion-safe:group-hover:scale-110"
+                />
+              </div>
               <h3 className="font-semibold">{t("Calls and shared moments")}</h3>
               <p className="mt-3 text-sm leading-6 text-muted-foreground">
                 {t("Move from a conversation into a LiveKit-powered voice or video call, then share stories, media, music, and updates without leaving the platform.")}
               </p>
             </article>
-            <article className="glass rounded-3xl p-6">
+            <article className="group glass rounded-3xl p-6 transition-colors hover:border-primary/40">
+              <div className="mb-5 grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary transition-colors group-hover:bg-primary/15">
+                <Shapes
+                  aria-hidden="true"
+                  className="size-6 motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:rotate-12 motion-safe:group-hover:scale-110"
+                />
+              </div>
               <h3 className="font-semibold">{t("Spaces for collaboration")}</h3>
               <p className="mt-3 text-sm leading-6 text-muted-foreground">
                 {t("Build communities, join ephemeral ghost rooms, and turn ideas into shared diagrams with a collaborative whiteboard designed for active teams.")}
               </p>
             </article>
-            <article className="glass rounded-3xl p-6">
+            <article className="group glass rounded-3xl p-6 transition-colors hover:border-primary/40">
+              <div className="mb-5 grid size-12 place-items-center rounded-2xl bg-primary/10 text-primary transition-colors group-hover:bg-primary/15">
+                <ShieldCheck
+                  aria-hidden="true"
+                  className="size-6 motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:-translate-y-1 motion-safe:group-hover:scale-110"
+                />
+              </div>
               <h3 className="font-semibold">{t("Privacy-conscious by design")}</h3>
               <p className="mt-3 text-sm leading-6 text-muted-foreground">
                 {t("Authentication, row-level data controls, secure transport, explicit privacy guidance, and a protected file vault help keep personal work organized.")}
