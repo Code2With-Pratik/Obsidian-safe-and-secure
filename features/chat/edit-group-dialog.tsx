@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { motion } from "framer-motion";
-import { Camera, Sparkles, Users } from "lucide-react";
+import { Camera, Sparkles, Users } from "@/components/animate-ui/icons";
 import {
   Dialog,
   DialogContent,

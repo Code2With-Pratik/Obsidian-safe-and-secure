@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUp, MessageCircle, Smile, X } from "lucide-react";
+import { ArrowUp, MessageCircle, Smile, X } from "@/components/animate-ui/icons";
 import { cn } from "@/lib/utils";
 import { EMPTY_LIST, useGhostStore } from "@/store/use-ghost-store";
 import { useT } from "@/lib/i18n";

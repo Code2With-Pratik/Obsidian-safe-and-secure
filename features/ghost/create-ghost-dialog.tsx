@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { Check, Copy, Ghost, Lock, RefreshCcw, Sparkles, Timer, Users } from "lucide-react";
+import { Check, Copy, Ghost, Lock, RefreshCcw, Sparkles, Timer, Users } from "@/components/animate-ui/icons";
 import {
   Dialog,
   DialogContent,

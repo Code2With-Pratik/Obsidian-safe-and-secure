@@ -12,7 +12,7 @@ import {
   Smile,
   Users,
   Volume2
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn, formatTime } from "@/lib/utils";
 import {

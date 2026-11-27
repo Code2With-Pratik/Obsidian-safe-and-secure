@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, BookOpen, Bug, LockKeyhole } from "lucide-react";
+import { ArrowLeft, BookOpen, Bug, LockKeyhole } from "@/components/animate-ui/icons";
 import { useT } from "@/lib/i18n";
 
 export default function ContactPage() {

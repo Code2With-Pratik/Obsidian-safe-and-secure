@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Forward as ForwardIcon, Search } from "lucide-react";
+import { Forward as ForwardIcon, Search } from "@/components/animate-ui/icons";
 import {
   Dialog,
   DialogContent,

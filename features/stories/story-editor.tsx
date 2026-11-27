@@ -29,7 +29,7 @@ import {
   Search,
   Play,
   Pause
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { Input } from "@/components/ui/input";

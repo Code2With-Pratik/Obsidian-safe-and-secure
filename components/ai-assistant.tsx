@@ -31,7 +31,7 @@ import {
   Square,
   Loader2,
   Wrench
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import {
   DropdownMenu,
   DropdownMenuTrigger,

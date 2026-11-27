@@ -12,7 +12,7 @@ import {
   Heart,
   Sparkles,
   X
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import {

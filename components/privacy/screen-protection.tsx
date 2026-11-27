@@ -3,7 +3,7 @@
 import * as React from "react";
 import { Capacitor, registerPlugin } from "@capacitor/core";
 import { usePathname } from "next/navigation";
-import { LockKeyhole } from "lucide-react";
+import { LockKeyhole } from "@/components/animate-ui/icons";
 import { useSettingsStore } from "@/store/use-settings-store";
 
 interface NativeScreenProtectionPlugin {

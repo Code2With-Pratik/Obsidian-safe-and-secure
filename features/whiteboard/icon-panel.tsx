@@ -3,7 +3,7 @@
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Icon } from "@iconify/react";
-import { Loader2, Search, Sparkles, X } from "lucide-react";
+import { Loader2, Search, Sparkles, X } from "@/components/animate-ui/icons";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useWhiteboardStore } from "@/store/use-whiteboard-store";

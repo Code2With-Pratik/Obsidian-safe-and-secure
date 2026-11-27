@@ -13,7 +13,7 @@ import {
   Sparkles,
   Users as UsersIcon,
   Video
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import {
   Dialog,
   DialogContent,

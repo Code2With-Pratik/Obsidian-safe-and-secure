@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Check } from "lucide-react";
+import { Check } from "@/components/animate-ui/icons";
 import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import { useStoriesStore } from "@/store/use-stories-store";
 import { currentUser } from "@/lib/mock-data";

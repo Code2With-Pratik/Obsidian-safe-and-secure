@@ -3,7 +3,7 @@
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
 // `AnimatePresence` is still used by the mobile fullscreen sheet below.
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp } from "@/components/animate-ui/icons";
 import { cn } from "@/lib/utils";
 import { EMPTY_LIST, useGhostStore, type GhostIdentity } from "@/store/use-ghost-store";
 import { GhostCallTile } from "./ghost-call-tile";

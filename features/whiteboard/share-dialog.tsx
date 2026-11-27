@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Check, Copy, Globe, Lock, Mail, Share2, Users } from "lucide-react";
+import { Check, Copy, Globe, Lock, Mail, Share2, Users } from "@/components/animate-ui/icons";
 import {
   Dialog,
   DialogContent,

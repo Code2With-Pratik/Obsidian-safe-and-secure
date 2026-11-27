@@ -14,7 +14,7 @@ import {
   BarChart3,
   Music,
   X
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 

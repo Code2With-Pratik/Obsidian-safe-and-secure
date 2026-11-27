@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { AtSign, Check, Loader2, Sparkles } from "lucide-react";
+import { AtSign, Check, Loader2, Sparkles } from "@/components/animate-ui/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";

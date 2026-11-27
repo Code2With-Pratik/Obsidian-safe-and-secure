@@ -18,7 +18,7 @@ import {
   Camera,
   Sun,
   Moon
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { useTheme } from "next-themes";
 import { useHotkeys } from "@/hooks/use-hotkeys";
 import { useUIStore } from "@/store/use-ui-store";

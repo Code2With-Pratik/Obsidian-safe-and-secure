@@ -26,7 +26,7 @@ import {
   LayoutGrid,
   List,
   CheckCheck
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { motion } from "framer-motion";
-import { Search, Bell, Sun, Moon, Sparkles, Command } from "lucide-react";
+import { Search, Bell, Sun, Moon, Sparkles, Command } from "@/components/animate-ui/icons";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

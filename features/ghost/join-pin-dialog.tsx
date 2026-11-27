@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { CheckCircle2, KeyRound, ShieldAlert, Sparkles } from "lucide-react";
+import { CheckCircle2, KeyRound, ShieldAlert, Sparkles } from "@/components/animate-ui/icons";
 import {
   Dialog,
   DialogContent,

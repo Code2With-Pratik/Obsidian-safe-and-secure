@@ -3,7 +3,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { Sparkles, Users } from "lucide-react";
+import { Sparkles, Users } from "@/components/animate-ui/icons";
 import { useT } from "@/lib/i18n";
 
 interface Props {

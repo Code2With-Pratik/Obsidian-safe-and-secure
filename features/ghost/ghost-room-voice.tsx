@@ -3,7 +3,7 @@
 import * as React from "react";
 import { LiveKitRoom, RoomAudioRenderer, useParticipants } from "@livekit/components-react";
 import "@livekit/components-styles";
-import { Radio } from "lucide-react";
+import { Radio } from "@/components/animate-ui/icons";
 import type { GhostIdentity } from "@/store/use-ghost-store";
 
 const LIVEKIT_URL = process.env.NEXT_PUBLIC_LIVEKIT_URL;

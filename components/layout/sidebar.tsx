@@ -12,7 +12,7 @@ import {
   PencilRuler,
   Folder,
   Settings
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";

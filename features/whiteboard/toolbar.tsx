@@ -16,7 +16,7 @@ import {
   Trash,
   Type,
   Undo2
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { DRAW_TOOLS, useWhiteboardStore, type Tool } from "@/store/use-whiteboard-store";

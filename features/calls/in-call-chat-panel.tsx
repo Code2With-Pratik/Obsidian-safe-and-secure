@@ -3,7 +3,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Send, Smile } from "lucide-react";
+import { X, Send, Smile } from "@/components/animate-ui/icons";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { ExpressionsPicker, type ExpressionPick } from "@/features/chat/expressions-picker";
 import { useT } from "@/lib/i18n";

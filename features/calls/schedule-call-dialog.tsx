@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { motion } from "framer-motion";
-import { CalendarClock, Check, Phone, Search, Sparkles, Users as UsersIcon, Video } from "lucide-react";
+import { CalendarClock, Check, Phone, Search, Sparkles, Users as UsersIcon, Video } from "@/components/animate-ui/icons";
 import {
   Dialog,
   DialogContent,

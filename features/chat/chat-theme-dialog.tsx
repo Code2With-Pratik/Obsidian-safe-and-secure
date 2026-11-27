@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { motion } from "framer-motion";
-import { Check, ImagePlus, Palette, X } from "lucide-react";
+import { Check, ImagePlus, Palette, X } from "@/components/animate-ui/icons";
 import {
   Dialog,
   DialogContent,

@@ -11,7 +11,7 @@ import {
 } from "@/store/use-whiteboard-store";
 import { StickyNote } from "./sticky-note";
 import { cn } from "@/lib/utils";
-import { Trash2, Type } from "lucide-react";
+import { Trash2, Type } from "@/components/animate-ui/icons";
 import { Icon } from "@iconify/react";
 import { useT } from "@/lib/i18n";
 

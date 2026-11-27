@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Pin, PinOff, ScreenShare, Hand } from "lucide-react";
+import { Pin, PinOff, ScreenShare, Hand } from "@/components/animate-ui/icons";
 import {
   ParticipantTile,
   RoomAudioRenderer,

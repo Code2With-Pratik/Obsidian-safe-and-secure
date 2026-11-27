@@ -10,7 +10,7 @@ import {
   Phone,
   Folder,
   User2
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 

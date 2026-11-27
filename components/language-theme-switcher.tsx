@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useTheme } from "next-themes";
-import { Check, ChevronDown, Moon, Sun } from "lucide-react";
+import { Check, ChevronDown, Moon, Sun } from "@/components/animate-ui/icons";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,

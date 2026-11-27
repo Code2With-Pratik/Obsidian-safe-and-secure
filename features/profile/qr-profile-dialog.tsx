@@ -3,7 +3,7 @@
 import * as React from "react";
 import { QRCodeSVG } from "qrcode.react";
 import * as htmlToImage from "html-to-image";
-import { ScanLine, Download, Share2 } from "lucide-react";
+import { ScanLine, Download, Share2 } from "@/components/animate-ui/icons";
 import {
   Dialog,
   DialogContent,

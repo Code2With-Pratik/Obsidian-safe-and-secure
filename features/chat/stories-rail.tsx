@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Plus } from "lucide-react";
+import { Plus } from "@/components/animate-ui/icons";
 import { users } from "@/lib/mock-data";
 import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import { useT } from "@/lib/i18n";

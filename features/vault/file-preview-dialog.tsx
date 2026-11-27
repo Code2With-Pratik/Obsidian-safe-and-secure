@@ -12,7 +12,7 @@ import {
   ChevronRight,
   Lock,
   KeyRound
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { useVaultStore, type VaultNode } from "@/store/use-vault-store";
 import { useT } from "@/lib/i18n";
 

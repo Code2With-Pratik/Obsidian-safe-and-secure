@@ -22,7 +22,7 @@ import {
   Mic,
   Video as VideoIcon,
   FileText
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Input } from "@/components/ui/input";
@@ -52,7 +52,7 @@ import { StoryUploadBar } from "./story-upload-bar";
 import { NewGroupDialog } from "./new-group-dialog";
 import { EmptyChatList } from "./empty-chat-list";
 import type { Chat, ChatHint, Community, User } from "@/types";
-import { CheckCircle2, Flame, Sparkles } from "lucide-react";
+import { CheckCircle2, Flame, Sparkles } from "@/components/animate-ui/icons";
 import { searchUsers } from "@/lib/supabase/actions";
 import { useAuthStore } from "@/store/use-auth-store";
 import { useToast } from "@/components/ui/toaster";

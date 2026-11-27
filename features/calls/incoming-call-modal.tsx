@@ -4,7 +4,7 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { Ghost, Phone, PhoneOff, Video } from "lucide-react";
+import { Ghost, Phone, PhoneOff, Video } from "@/components/animate-ui/icons";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useCallStore, type IncomingCall } from "@/store/use-call-store";
 import { useUIStore } from "@/store/use-ui-store";

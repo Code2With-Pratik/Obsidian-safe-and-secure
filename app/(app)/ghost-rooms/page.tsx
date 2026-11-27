@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { motion } from "framer-motion";
-import { Ghost, KeyRound, Plus, Search, Share2 } from "lucide-react";
+import { Ghost, KeyRound, Plus, Search, Share2 } from "@/components/animate-ui/icons";
 import { GhostRoomCard } from "@/features/ghost/ghost-room-card";
 import { CreateGhostDialog } from "@/features/ghost/create-ghost-dialog";
 import { JoinPinDialog } from "@/features/ghost/join-pin-dialog";

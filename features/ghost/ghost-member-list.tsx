@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { motion } from "framer-motion";
-import { Crown, Mic, MicOff } from "lucide-react";
+import { Crown, Mic, MicOff } from "@/components/animate-ui/icons";
 import {
   EMPTY_LIST,
   useGhostStore,

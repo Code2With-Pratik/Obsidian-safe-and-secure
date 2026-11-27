@@ -14,7 +14,7 @@ import {
   Video,
   VideoOff,
   Wand2
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { CALL_FILTERS } from "@/features/calls/call-controls";

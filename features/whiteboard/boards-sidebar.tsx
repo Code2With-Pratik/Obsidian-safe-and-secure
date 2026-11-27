@@ -10,7 +10,7 @@ import {
   Pencil,
   Plus,
   Trash2
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { cn } from "@/lib/utils";
 import {
   DropdownMenu,

@@ -17,7 +17,7 @@ import {
   MessageCircle,
   X,
   Inbox
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

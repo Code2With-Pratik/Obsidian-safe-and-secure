@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { ShieldCheck, ArrowRight } from "lucide-react";
+import { ShieldCheck, ArrowRight } from "@/components/animate-ui/icons";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";

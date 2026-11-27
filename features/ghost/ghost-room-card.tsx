@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Check, Flame, Lock, Sparkles, Users } from "lucide-react";
+import { Check, Flame, Lock, Sparkles, Users } from "@/components/animate-ui/icons";
 import { Button } from "@/components/ui/button";
 import { useGhostStore } from "@/store/use-ghost-store";
 import { useT } from "@/lib/i18n";

@@ -4,7 +4,7 @@ import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ChatList } from "@/features/chat/chat-list";
 import { motion } from "framer-motion";
-import { Lock } from "lucide-react";
+import { Lock } from "@/components/animate-ui/icons";
 import { NovaMascot } from "@/components/nova-mascot";
 import { useChatStore } from "@/store/use-chat-store";
 import { useT } from "@/lib/i18n";

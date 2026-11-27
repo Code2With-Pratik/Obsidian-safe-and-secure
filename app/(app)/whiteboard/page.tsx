@@ -11,7 +11,7 @@ import {
   Plus,
   Share2,
   Users
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {

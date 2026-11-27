@@ -7,7 +7,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useT } from "@/lib/i18n";
-import { Loader2, LockKeyhole, Mail, User2 } from "lucide-react";
+import { Loader2, LockKeyhole, Mail, User2 } from "@/components/animate-ui/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";

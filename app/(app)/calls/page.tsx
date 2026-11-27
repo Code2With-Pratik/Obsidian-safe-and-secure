@@ -16,7 +16,7 @@ import {
   TrendingUp,
   Video,
   X
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";

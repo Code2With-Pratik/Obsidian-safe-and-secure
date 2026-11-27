@@ -3,7 +3,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import { X, Folder, Lock, KeyRound, ShieldCheck, Trash2 } from "lucide-react";
+import { X, Folder, Lock, KeyRound, ShieldCheck, Trash2 } from "@/components/animate-ui/icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";

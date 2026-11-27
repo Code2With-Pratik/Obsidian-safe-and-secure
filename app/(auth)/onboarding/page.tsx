@@ -12,7 +12,7 @@ import {
   PencilRuler,
   Sparkles,
   ShieldCheck
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
 

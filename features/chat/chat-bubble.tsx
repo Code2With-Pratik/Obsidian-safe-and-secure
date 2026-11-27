@@ -31,7 +31,7 @@ import {
   Video as VideoIcon,
   Forward as ForwardIcon,
   CheckCircle2
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -1777,13 +1777,10 @@ function CallBubble({
     : "outgoing";
 
   // Pick the leading icon + color from status, then direction.
-  let Icon = direction === "incoming" ? PhoneIncoming : PhoneOutgoing;
   let iconTint = direction === "incoming" ? "text-emerald-400" : "text-cyan-400";
   if (call.status === "missed") {
-    Icon = PhoneMissed;
     iconTint = "text-rose-400";
   } else if (call.status === "rejected") {
-    Icon = PhoneOff;
     iconTint = "text-amber-400";
   }
 
@@ -1814,7 +1811,17 @@ function CallBubble({
       )}
     >
       <span className={cn("shrink-0 size-9 rounded-full grid place-items-center bg-foreground/5", iconTint)}>
-        {call.video ? <VideoIcon className="size-4" /> : <Icon className="size-4" />}
+        {call.video ? (
+          <VideoIcon className="size-4" />
+        ) : call.status === "missed" ? (
+          <PhoneMissed className="size-4" />
+        ) : call.status === "rejected" ? (
+          <PhoneOff className="size-4" />
+        ) : direction === "incoming" ? (
+          <PhoneIncoming className="size-4" />
+        ) : (
+          <PhoneOutgoing className="size-4" />
+        )}
       </span>
       <div className="min-w-0">
         <p className="text-sm font-medium leading-tight flex items-center gap-1.5">

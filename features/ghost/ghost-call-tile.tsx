@@ -14,7 +14,7 @@ import {
   UserMinus,
   VideoOff,
   Video as VideoIcon
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { cn } from "@/lib/utils";
 import {
   DropdownMenu,

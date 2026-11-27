@@ -8,7 +8,7 @@ import {
   ShieldCheck,
   Sparkles,
   Video
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { Button } from "@/components/ui/button";
 import { StaticNovaMascot } from "@/components/nova-mascot-art";
 import { LanguageThemeSwitcher } from "@/components/language-theme-switcher";

@@ -16,7 +16,7 @@ import {
   Github,
   Twitter,
   Music
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import {
   Dialog,
   DialogContent,
@@ -34,7 +34,7 @@ import { cn, initials } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 import { updateProfile, uploadFile } from "@/lib/supabase/actions";
 import { useToast } from "@/components/ui/toaster";
-import { Loader2 } from "lucide-react";
+import { Loader2 } from "@/components/animate-ui/icons";
 
 const BANNER_PRESETS = [
   "linear-gradient(135deg, #8B5CF6, #EC4899, #22D3EE)",

@@ -10,7 +10,7 @@ import {
   Sparkles,
   ImageIcon,
   X
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 import { useMediaQuery } from "@/hooks/use-media-query";

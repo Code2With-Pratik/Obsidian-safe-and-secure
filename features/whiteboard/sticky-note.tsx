@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { motion } from "framer-motion";
-import { Palette, Trash2, Type } from "lucide-react";
+import { Palette, Trash2, Type } from "@/components/animate-ui/icons";
 import { cn } from "@/lib/utils";
 import {
   FONT_SIZES,

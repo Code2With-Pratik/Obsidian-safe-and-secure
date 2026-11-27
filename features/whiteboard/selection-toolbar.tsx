@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Group, Trash2, Ungroup } from "lucide-react";
+import { Group, Trash2, Ungroup } from "@/components/animate-ui/icons";
 import { useWhiteboardStore } from "@/store/use-whiteboard-store";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";

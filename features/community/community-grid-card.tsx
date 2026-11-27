@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { CheckCircle2, Flame, Sparkles, Users } from "lucide-react";
+import { CheckCircle2, Flame, Sparkles, Users } from "@/components/animate-ui/icons";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 import type { Community } from "@/types";

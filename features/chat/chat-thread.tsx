@@ -17,7 +17,7 @@ import { useMediaQuery } from "@/hooks/use-media-query";
 import { ImageLightboxProvider } from "./image-lightbox";
 import type { Chat, Message } from "@/types";
 import { motion } from "framer-motion";
-import { Ban, ChevronLeft, Lock } from "lucide-react";
+import { Ban, ChevronLeft, Lock } from "@/components/animate-ui/icons";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n";
 import { useAuthStore } from "@/store/use-auth-store";

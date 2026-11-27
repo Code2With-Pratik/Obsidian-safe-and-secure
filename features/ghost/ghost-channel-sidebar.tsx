@@ -11,7 +11,7 @@ import {
   Plus,
   Settings,
   Volume2
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { EMPTY_LIST, useGhostStore, type GhostChannel } from "@/store/use-ghost-store";

@@ -9,7 +9,7 @@ import {
   useMotionValue,
   type PanInfo
 } from "framer-motion";
-import { Phone, Mic, MicOff, Maximize2, Video, VideoOff, X } from "lucide-react";
+import { Phone, Mic, MicOff, Maximize2, Video, VideoOff, X } from "@/components/animate-ui/icons";
 import { useUIStore } from "@/store/use-ui-store";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { initials, cn } from "@/lib/utils";

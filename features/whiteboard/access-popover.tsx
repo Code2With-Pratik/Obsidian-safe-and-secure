@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Check, Eye, Pencil, Plus, Search, UserMinus, X } from "lucide-react";
+import { Check, Eye, Pencil, Plus, Search, UserMinus, X } from "@/components/animate-ui/icons";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";

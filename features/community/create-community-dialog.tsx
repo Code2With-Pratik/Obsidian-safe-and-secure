@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Check, Hash, ImagePlus, Image as ImageIcon, Sparkles, Users, X } from "lucide-react";
+import { Check, Hash, ImagePlus, Image as ImageIcon, Sparkles, Users, X } from "@/components/animate-ui/icons";
 import {
   Dialog,
   DialogContent,

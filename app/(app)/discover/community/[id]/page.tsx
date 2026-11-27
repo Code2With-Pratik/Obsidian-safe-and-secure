@@ -14,7 +14,7 @@ import {
   Sparkles,
   Trash2,
   Users
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {

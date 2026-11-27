@@ -16,7 +16,7 @@ import {
   ArrowUp,
   RotateCcw,
   Check
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { useMediaQuery } from "@/hooks/use-media-query";

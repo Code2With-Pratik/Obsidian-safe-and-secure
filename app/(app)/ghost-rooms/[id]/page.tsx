@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useParams, useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { ChevronLeft, Ghost, KeyRound, Lock, Radio, Sparkles } from "lucide-react";
+import { ChevronLeft, Ghost, KeyRound, Lock, Radio, Sparkles } from "@/components/animate-ui/icons";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { GhostCallStage, GHOST_PANEL_WIDTH } from "@/features/ghost/ghost-call-stage";

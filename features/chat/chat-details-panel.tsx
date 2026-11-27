@@ -25,7 +25,7 @@ import {
   AtSign,
   MoreHorizontal,
   Pencil
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";

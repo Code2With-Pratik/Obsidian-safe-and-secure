@@ -29,7 +29,7 @@ import {
   Copy as CopyIcon,
   Forward as ForwardIcon,
   X as XIcon
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { Button } from "@/components/ui/button";
 import { AnimatedAvatar } from "@/components/animated-avatar";
 import { Badge } from "@/components/ui/badge";

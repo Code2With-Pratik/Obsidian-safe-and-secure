@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { Ghost, Lock, Radio, Sparkles, ChevronLeft, Loader2 } from "lucide-react";
+import { Ghost, Lock, Radio, Sparkles, ChevronLeft, Loader2 } from "@/components/animate-ui/icons";
 import { PinnedSpeakerStage } from "@/features/calls/pinned-speaker-stage";
 import { CALL_FILTERS } from "@/features/calls/call-controls";
 import { LiveCallControls } from "@/features/calls/live-call-controls";

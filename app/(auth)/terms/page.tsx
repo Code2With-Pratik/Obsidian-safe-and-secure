@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { ArrowLeft, ScrollText } from "lucide-react";
+import { ArrowLeft, ScrollText } from "@/components/animate-ui/icons";
 import { useT } from "@/lib/i18n";
 
 const sections = [

@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { AlertTriangle, RotateCw } from "lucide-react";
+import { AlertTriangle, RotateCw } from "@/components/animate-ui/icons";
 
 export default function Error({ reset }: { error: Error; reset: () => void }) {
   return (

@@ -11,7 +11,7 @@ import {
   Play,
   Smile,
   Trash2
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import {

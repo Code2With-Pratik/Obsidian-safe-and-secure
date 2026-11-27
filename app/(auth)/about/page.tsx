@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, MessageCircleMore, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowLeft, MessageCircleMore, ShieldCheck, Sparkles } from "@/components/animate-ui/icons";
 import { useT } from "@/lib/i18n";
 
 export default function AboutPage() {

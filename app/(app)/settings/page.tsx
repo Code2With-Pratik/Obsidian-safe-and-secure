@@ -24,7 +24,7 @@ import {
   Laptop,
   Tablet,
   LogOut
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { useTheme } from "next-themes";
 import { Switch } from "@/components/ui/switch";
 import { Slider } from "@/components/ui/slider";

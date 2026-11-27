@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { motion } from "framer-motion";
-import { Mic, MicOff, VideoOff, Pin, Crown } from "lucide-react";
+import { Mic, MicOff, VideoOff, Pin, Crown } from "@/components/animate-ui/icons";
 import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";

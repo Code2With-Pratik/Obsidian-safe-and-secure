@@ -12,7 +12,7 @@ import {
   Video,
   VideoOff,
   Volume2
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { cn } from "@/lib/utils";
 import {
   EMPTY_LIST,

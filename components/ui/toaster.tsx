@@ -3,7 +3,7 @@
 import * as React from "react";
 import * as ToastPrimitive from "@radix-ui/react-toast";
 import { cn } from "@/lib/utils";
-import { X } from "lucide-react";
+import { X } from "@/components/animate-ui/icons";
 
 interface ToastItem {
   id: string;

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Ghost } from "lucide-react";
+import { Ghost } from "@/components/animate-ui/icons";
 
 export default function NotFound() {
   return (

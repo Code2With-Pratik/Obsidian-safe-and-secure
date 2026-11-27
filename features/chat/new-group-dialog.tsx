@@ -10,7 +10,7 @@ import {
   Users,
   Check,
   X
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import {
   Dialog,
   DialogContent,

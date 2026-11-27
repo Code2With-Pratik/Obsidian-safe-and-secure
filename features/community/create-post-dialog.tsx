@@ -13,7 +13,7 @@ import {
   Type,
   Video,
   X
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import {
   Dialog,
   DialogContent,

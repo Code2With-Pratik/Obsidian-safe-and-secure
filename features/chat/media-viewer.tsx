@@ -13,7 +13,7 @@ import {
   Pause,
   Music as MusicIcon,
   Film
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 
 export type MediaKind = "image" | "video" | "gif" | "pdf" | "music";
 

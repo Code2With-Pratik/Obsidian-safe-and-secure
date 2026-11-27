@@ -13,7 +13,7 @@ import {
   ScreenShare,
   Crown,
   UserPlus
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { useParticipants } from "@livekit/components-react";
 import { Track, type Participant } from "livekit-client";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";

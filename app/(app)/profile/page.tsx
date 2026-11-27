@@ -16,7 +16,7 @@ import {
   Calendar,
   Share2,
   QrCode
-} from "lucide-react";
+} from "@/components/animate-ui/icons";
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";

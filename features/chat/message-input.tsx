@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Plus, Smile, Mic, Sparkles, ArrowUp, Trash2, Play, Pause } from "lucide-react";
+import { Plus, Smile, Mic, Sparkles, ArrowUp, Trash2, Play, Pause } from "@/components/animate-ui/icons";
 import { AttachmentSheet, type AttachmentKind } from "./attachment-sheet";
 import {
   CameraCaptureDialog,
