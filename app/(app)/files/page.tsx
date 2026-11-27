@@ -16,6 +16,7 @@ import {
   Lock,
   Unlock,
   Star,
+  Download,
   Share2,
   MoreHorizontal,
   ChevronRight,
@@ -47,8 +48,9 @@ import {
 } from "@/store/use-vault-store";
 import { NewFolderDialog, VaultPasswordDialog, ConfirmDeleteDialog } from "@/features/vault/vault-dialogs";
 import { FilePreviewDialog } from "@/features/vault/file-preview-dialog";
+import { useAuthStore } from "@/store/use-auth-store";
 import { useToast } from "@/components/ui/toaster";
-import { cn } from "@/lib/utils";
+import { cn, copyText } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
 
 const iconFor: Record<VaultFileKind, React.ReactNode> = {
@@ -88,6 +90,7 @@ export default function FilesPage() {
   const t = useT();
   const { toast } = useToast();
   /* ---- state ---- */
+  const userId = useAuthStore((s) => s.user?.id);
   const nodes = useVaultStore((s) => s.nodes);
   const byParent = useVaultStore((s) => s.byParent);
   const pathTo = useVaultStore((s) => s.pathTo);
@@ -97,7 +100,9 @@ export default function FilesPage() {
   const toggleStar = useVaultStore((s) => s.toggleStar);
   const toggleVault = useVaultStore((s) => s.toggleVault);
   const remove = useVaultStore((s) => s.remove);
-  const signedUrlFor = useVaultStore((s) => s.signedUrlFor);
+  const downloadFile = useVaultStore((s) => s.downloadFile);
+  const shareUrlFor = useVaultStore((s) => s.shareUrlFor);
+  const isProtected = useVaultStore((s) => s.isProtected);
   // `hasPassword` is a boolean — true once the user has set a vault PIN.
   // The actual hash lives only on the server (vault_secrets); we never
   // expose it client-side.
@@ -112,8 +117,8 @@ export default function FilesPage() {
 
   // Initial hydrate. RLS keeps this scoped to the signed-in user.
   React.useEffect(() => {
-    void fetchNodes();
-  }, [fetchNodes]);
+    if (userId) void fetchNodes();
+  }, [fetchNodes, userId]);
 
   const [currentFolderId, setCurrentFolderId] = React.useState<string | null>(null);
   const [tab, setTab] = React.useState("all");
@@ -183,7 +188,8 @@ export default function FilesPage() {
    *  vault is still locked, queue the action behind the password dialog. */
   const accessNode = React.useCallback(
     (node: VaultNode, fn: () => void) => {
-      if (node.vault && !unlocked) {
+      const vault = useVaultStore.getState();
+      if (vault.isProtected(node.id) && !vault.unlocked) {
         pendingActionRef.current = fn;
         // Will use "unlock" automatically since a password exists when
         // there are vault items (we don't allow vault flag without one).
@@ -193,7 +199,7 @@ export default function FilesPage() {
       }
       fn();
     },
-    [unlocked, hasPassword]
+    [hasPassword]
   );
 
   /** Open the "Are you sure?" alert before removing `ids`. If ANY target is a
@@ -203,9 +209,8 @@ export default function FilesPage() {
   const requestDelete = React.useCallback(
     (ids: string[]) => {
       if (ids.length === 0) return;
-      const all = useVaultStore.getState().nodes;
-      const securedWithPw =
-        hasPassword && ids.some((id) => all.find((n) => n.id === id)?.vault);
+      const vault = useVaultStore.getState();
+      const securedWithPw = hasPassword && ids.some(vault.isProtected);
       const run = () => {
         if (securedWithPw) {
           pendingActionRef.current = () => performDelete(ids);
@@ -247,6 +252,34 @@ export default function FilesPage() {
     [openPwDialog]
   );
 
+  const updateVault = React.useCallback(
+    async (items: VaultNode[]) => {
+      const updated = await Promise.all(items.map((item) => toggleVault(item.id)));
+      if (items.some((item, index) => !item.vault && updated[index])) {
+        toast({
+          title: t("Moved to vault"),
+          description: t("Previously copied file links can still work until they expire, for up to one hour.")
+        });
+      }
+      if (updated.some((result) => !result)) {
+        toast({ title: t("Some items could not be moved") });
+      }
+    },
+    [t, toast, toggleVault]
+  );
+
+  const updateVaultItem = React.useCallback(
+    (id: string) => {
+      const item = useVaultStore.getState().nodes.find((node) => node.id === id);
+      if (!item) return;
+      const update = () => void updateVault([item]);
+      if (item.vault) accessNode(item, update);
+      else if (hasPassword) update();
+      else requirePassword(update);
+    },
+    [accessNode, hasPassword, requirePassword, updateVault]
+  );
+
   /** True when every selected item already lives in the vault — flips the
    *  bulk button between "Move to vault" and "Remove from vault". */
   const allSelectedVaulted = React.useMemo(() => {
@@ -261,25 +294,14 @@ export default function FilesPage() {
     const all = useVaultStore.getState().nodes;
     const sel = all.filter((n) => selected.has(n.id));
     const everyVaulted = sel.length > 0 && sel.every((n) => n.vault);
-    if (everyVaulted) {
-      sel.forEach((n) => {
-        if (n.vault) toggleVault(n.id);
-      });
-      clearSelection();
-      return;
-    }
-    const doMove = () => {
-      sel.forEach((n) => {
-        if (!n.vault) toggleVault(n.id);
-      });
+    const update = () => {
+      void updateVault(everyVaulted ? sel : sel.filter((n) => !n.vault));
       clearSelection();
     };
-    if (!hasPassword) {
-      requirePassword(doMove);
-      return;
-    }
-    doMove();
-  }, [selected, hasPassword, toggleVault, requirePassword, clearSelection]);
+    if (everyVaulted) accessNode(sel[0], update);
+    else if (hasPassword) update();
+    else requirePassword(update);
+  }, [selected, hasPassword, accessNode, updateVault, requirePassword, clearSelection]);
 
   /** Open the preview dialog at `node`. The navigable list = every FILE
    *  currently visible (folders excluded) — so the user can swipe through
@@ -293,10 +315,13 @@ export default function FilesPage() {
   const collectDescendants = React.useCallback((folderId: string | null, all: VaultNode[]) => {
     const queue = [folderId].filter(Boolean) as string[];
     const out: VaultNode[] = [];
+    const seen = new Set(queue);
     while (queue.length > 0) {
       const id = queue.shift()!;
       const children = all.filter((n) => n.parentId === id);
       for (const child of children) {
+        if (seen.has(child.id)) continue;
+        seen.add(child.id);
         out.push(child);
         if (child.kind === "folder") queue.push(child.id);
       }
@@ -306,47 +331,92 @@ export default function FilesPage() {
 
   const downloadVaultNode = React.useCallback(
     async (node: VaultNode) => {
-      if (node.kind === "folder") {
-        const descendants = collectDescendants(node.id, nodes).filter((n) => n.kind === "file");
-        const urls = await Promise.all(descendants.map((n) => signedUrlFor(n.id)));
-        const valid = descendants.filter((_, idx) => !!urls[idx]);
-        for (const [idx, file] of valid.entries()) {
-          const url = urls[descendants.findIndex((n) => n.id === file.id)];
-          if (!url) continue;
-          const a = document.createElement("a");
-          a.href = url;
-          a.download = file.name;
-          a.rel = "noopener noreferrer";
-          document.body.appendChild(a);
-          a.click();
-          a.remove();
-        }
+      const files = node.kind === "folder"
+        ? collectDescendants(node.id, useVaultStore.getState().nodes).filter((n) => n.kind === "file")
+        : [node];
+      let downloaded = 0;
+      for (const file of files) {
+        const data = await downloadFile(file.id).catch(() => undefined);
+        if (!data) continue;
+
+        const url = URL.createObjectURL(data);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = file.name;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+        downloaded++;
+      }
+      if (downloaded < files.length) {
+        toast({
+          title: t("Download unavailable"),
+          description: t("Some files could not be downloaded right now.")
+        });
+      }
+    },
+    [collectDescendants, downloadFile, t, toast]
+  );
+
+  const copyVaultNodeUrl = React.useCallback(
+    async (node: VaultNode) => {
+      if (useVaultStore.getState().isProtected(node.id)) {
+        toast({
+          title: t("Vault file is private"),
+          description: t("Move this file or its protected folder out of the vault before sharing.")
+        });
         return;
       }
 
-      const url = await signedUrlFor(node.id);
-      if (!url) {
-        toast({ title: t("Download unavailable"), description: t("This file could not be downloaded right now.") });
-        return;
+      const url = shareUrlFor(node.id).catch(() => undefined);
+      let copied = false;
+      try {
+        // Start the clipboard write on the click so Safari keeps the gesture
+        // while the network request creates the link.
+        if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+          await navigator.clipboard.write([new ClipboardItem({
+            "text/plain": url.then((value) => {
+              if (!value) throw new Error("Share URL unavailable");
+              return new Blob([value], { type: "text/plain" });
+            })
+          })]);
+          copied = true;
+        }
+      } catch {
+        // Some browsers only allow the text-based clipboard API.
       }
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = node.name;
-      a.rel = "noopener noreferrer";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
+      if (!copied) {
+        const value = await url;
+        if (value) copied = await copyText(value);
+      }
+      toast(copied ? {
+        title: t("File URL copied"),
+        description: t("Anyone with this link can download the file for one hour.")
+      } : {
+        title: t("Unable to copy file URL"),
+        description: t("Try copying the link again.")
+      });
     },
-    [collectDescendants, nodes, signedUrlFor, t, toast]
+    [shareUrlFor, t, toast]
   );
 
   /* ---- derived ---- */
-  const breadcrumb = pathTo(currentFolderId);
+  const folderLocked = !!currentFolderId && !unlocked && isProtected(currentFolderId);
+  const breadcrumb = folderLocked ? [] : pathTo(currentFolderId);
+
+  React.useEffect(() => {
+    if (!folderLocked) return;
+    setCurrentFolderId(null);
+    clearSelection();
+  }, [clearSelection, folderLocked]);
 
   /** Pick the right slice of nodes for the current tab. */
   const visibleNodes = React.useMemo(() => {
     const needle = q.trim().toLowerCase();
-    const matchesQ = (n: VaultNode) => !needle || n.name.toLowerCase().includes(needle);
+    if (folderLocked) return [];
+    const matchesQ = (n: VaultNode) =>
+      !needle || ((unlocked || !isProtected(n.id)) && n.name.toLowerCase().includes(needle));
 
     if (tab === "vault") {
       // Vault tab — only visible once unlocked. Supports the same folder
@@ -370,7 +440,7 @@ export default function FilesPage() {
     // "all" — show contents of the current folder (including locked items
     // so you can see them with a 🔒 badge; clicking will prompt the password).
     return byParent(currentFolderId).filter(matchesQ);
-  }, [tab, nodes, byParent, currentFolderId, q]);
+  }, [tab, nodes, byParent, currentFolderId, q, folderLocked, isProtected, unlocked]);
 
   /** Switching tabs resets the folder cursor (All + Vault share it, so a
    *  stale folder id would otherwise hide the vault's root items) and drops
@@ -643,7 +713,7 @@ export default function FilesPage() {
               {drag ? t("Drop to upload") : t("Drag & drop anywhere")}
             </h3>
             <p className="text-sm text-muted-foreground mt-1">
-              {t("Or click to upload. Encrypted at rest, only your password unlocks the vault.")}
+              {t("Or click to upload")}
             </p>
             <div className="flex flex-wrap justify-center gap-2 mt-4" onClick={(e) => e.stopPropagation()}>
               <Button variant="glass" size="sm" onClick={() => setNewFolderOpen(true)}>
@@ -765,14 +835,9 @@ export default function FilesPage() {
                 })
               }
               onDownload={(n) => accessNode(n, () => void downloadVaultNode(n))}
+              onCopyUrl={(n) => void copyVaultNodeUrl(n)}
               onStar={toggleStar}
-              onVault={(id) => {
-                if (!hasPassword) {
-                  requirePassword(() => toggleVault(id));
-                  return;
-                }
-                void toggleVault(id);
-              }}
+              onVault={updateVaultItem}
               onDelete={requestDeleteOne}
               emptyLabel={t("This folder is empty — drag files in or click Upload.")}
             />
@@ -796,10 +861,9 @@ export default function FilesPage() {
                 })
               }
               onDownload={(n) => accessNode(n, () => void downloadVaultNode(n))}
+              onCopyUrl={(n) => void copyVaultNodeUrl(n)}
               onStar={toggleStar}
-              onVault={(id) =>
-                hasPassword ? void toggleVault(id) : requirePassword(() => toggleVault(id))
-              }
+              onVault={updateVaultItem}
               onDelete={requestDeleteOne}
               emptyLabel={t("Nothing starred yet.")}
             />
@@ -845,8 +909,9 @@ export default function FilesPage() {
                     else openPreview(n, visibleNodes);
                   }}
                   onDownload={(n) => accessNode(n, () => void downloadVaultNode(n))}
+                  onCopyUrl={(n) => void copyVaultNodeUrl(n)}
                   onStar={toggleStar}
-                  onVault={toggleVault}
+                  onVault={updateVaultItem}
                   onDelete={requestDeleteOne}
                   emptyLabel={t("Your vault is empty. Move a file in from the All tab.")}
                 />
@@ -877,7 +942,10 @@ export default function FilesPage() {
 
       <VaultPasswordDialog
         open={pwOpen}
-        onClose={() => setPwOpen(false)}
+        onClose={() => {
+          pendingActionRef.current = null;
+          setPwOpen(false);
+        }}
         mode={pwMode}
         onSubmit={async (payload) => {
           let ok = false;
@@ -905,6 +973,7 @@ export default function FilesPage() {
         items={preview.items}
         startIndex={preview.startIndex}
         onClose={() => setPreview((p) => ({ ...p, startIndex: null }))}
+        onDownload={(n) => accessNode(n, () => void downloadVaultNode(n))}
       />
     </ScrollArea>
   );
@@ -956,6 +1025,7 @@ function NodeGrid({
   nodes,
   onActivate,
   onDownload,
+  onCopyUrl,
   onStar,
   onVault,
   onDelete,
@@ -969,6 +1039,7 @@ function NodeGrid({
   /** Fired on double-click — page wraps it in the password gate for vault items. */
   onActivate: (node: VaultNode) => void;
   onDownload: (node: VaultNode) => void;
+  onCopyUrl: (node: VaultNode) => void;
   onStar: (id: string) => void;
   onVault: (id: string) => void;
   onDelete: (id: string) => void;
@@ -1113,6 +1184,7 @@ function NodeGrid({
               onSelect={() => onToggleSelect(n.id)}
               onOpen={() => onActivate(n)}
               onDownload={() => onDownload(n)}
+              onCopyUrl={() => onCopyUrl(n)}
               onStar={() => onStar(n.id)}
               onVault={() => onVault(n.id)}
               onDelete={() => onDelete(n.id)}
@@ -1145,6 +1217,7 @@ function NodeItem({
   onSelect,
   onOpen,
   onDownload,
+  onCopyUrl,
   onStar,
   onVault,
   onDelete
@@ -1155,18 +1228,19 @@ function NodeItem({
   onSelect: () => void;
   onOpen: () => void;
   onDownload: () => void;
+  onCopyUrl: () => void;
   onStar: () => void;
   onVault: () => void;
   onDelete: () => void;
 }) {
   const t = useT();
+  const protectedInVault = useVaultStore((s) => s.isProtected(node.id));
   const unlocked = useVaultStore((s) => s.unlocked);
+  const locked = protectedInVault && !unlocked;
   const isFolder = node.kind === "folder";
   const kind = node.fileKind ?? "other";
-  // Locked vault files never reveal their thumbnail until unlocked.
-  const locked = !!node.vault && !unlocked;
-  const showThumb = !isFolder && kind === "image" && (node.preview || node.url) && !locked;
-  const label = locked ? t("Locked file") : node.name;
+  const showThumb = !isFolder && kind === "image" && node.preview && !locked;
+  const label = locked ? t(isFolder ? "Locked folder" : "Locked file") : node.name;
 
   const glyph = (sizeClass: string, thumbClass: string) =>
     isFolder ? (
@@ -1174,7 +1248,9 @@ function NodeItem({
     ) : showThumb ? (
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        src={node.preview ?? node.url}
+        src={node.preview}
+        loading="lazy"
+        decoding="async"
         alt=""
         className={cn(thumbClass, "rounded-md object-cover shadow-md ring-1 ring-black/10")}
         draggable={false}
@@ -1185,18 +1261,20 @@ function NodeItem({
 
   const hoverActions = (
     <div
-      className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition"
+      className="flex items-center gap-0.5"
       onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
     >
       <button
         onClick={onStar}
-        className="grid place-items-center transition hover:scale-110"
+        type="button"
+        className="grid size-8 place-items-center rounded-lg bg-popover/90 text-popover-foreground hover:bg-popover focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:size-10"
         aria-label={t("Star")}
       >
         <Star
           className={cn(
             "size-[19px] drop-shadow-[0_1px_2px_rgba(0,0,0,0.55)]",
-            node.starred ? "text-amber-400 fill-amber-400" : "text-white"
+            node.starred && "text-amber-500 fill-amber-500"
           )}
         />
       </button>
@@ -1204,9 +1282,8 @@ function NodeItem({
         onVault={onVault}
         isVault={!!node.vault}
         onDelete={onDelete}
-        onDownload={locked ? undefined : onDownload}
-        downloadHref={locked ? undefined : node.url}
-        downloadName={node.name}
+        onDownload={onDownload}
+        onCopyUrl={isFolder ? undefined : onCopyUrl}
       />
     </div>
   );
@@ -1229,12 +1306,12 @@ function NodeItem({
           onSelect();
         }}
         onDoubleClick={onOpen}
-        title={node.name}
+        title={label}
       >
         <div className="relative w-10 h-10 grid place-items-center shrink-0">
           {glyph("w-9 h-9", "max-w-[36px] max-h-[36px]")}
           {/* Lock indicator — hover only, no fill. */}
-          {node.vault && (
+          {protectedInVault && (
             <Lock className="absolute -bottom-0.5 -right-0.5 size-3.5 text-foreground opacity-0 group-hover:opacity-100 transition drop-shadow-[0_1px_1.5px_rgba(0,0,0,0.45)]" />
           )}
         </div>
@@ -1275,14 +1352,14 @@ function NodeItem({
         onSelect();
       }}
       onDoubleClick={onOpen}
-      title={node.name}
+      title={label}
     >
       <div className="relative w-[84px] h-[84px] grid place-items-center">
         {glyph("w-20 h-20", "max-w-[76px] max-h-[76px]")}
 
         {/* Lock indicator — only on hover (star state lives on the hover
             star button, so no separate star badge here). */}
-        {node.vault && (
+        {protectedInVault && (
           <Lock className="absolute bottom-0.5 right-1.5 size-[18px] text-foreground opacity-0 group-hover:opacity-100 transition drop-shadow-[0_1px_1.5px_rgba(0,0,0,0.45)]" />
         )}
 
@@ -1373,35 +1450,38 @@ function MacDoc({
   );
 }
 
-/* ───────────── "More" menu (vault toggle + delete) ───────────── */
+/* ───────────── File and folder actions ───────────── */
 function CardMoreMenu({
   onVault,
   isVault,
   onDelete,
   onDownload,
-  downloadHref,
-  downloadName
+  onCopyUrl
 }: {
   onVault: () => void;
   isVault: boolean;
   onDelete: () => void;
-  onDownload?: () => void;
-  downloadHref?: string;
-  downloadName?: string;
+  onDownload: () => void;
+  onCopyUrl?: () => void;
 }) {
   const t = useT();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
+          type="button"
           onClick={(e) => e.stopPropagation()}
-          className="grid place-items-center text-white hover:scale-110 transition"
+          className="grid size-8 place-items-center rounded-lg bg-popover/90 text-popover-foreground hover:bg-popover focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:size-10"
           aria-label={t("More")}
         >
           <MoreHorizontal className="size-[19px] drop-shadow-[0_1px_2px_rgba(0,0,0,0.55)]" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="!w-auto !min-w-[9rem]">
+      <DropdownMenuContent
+        align="end"
+        collisionPadding={8}
+        className="min-w-[10.5rem] !bg-popover text-popover-foreground [backdrop-filter:none] [&_[role=menuitem]]:min-h-10"
+      >
         <DropdownMenuItem onSelect={onVault}>
           {isVault ? (
             <>
@@ -1413,23 +1493,12 @@ function CardMoreMenu({
             </>
           )}
         </DropdownMenuItem>
-        {(onDownload || downloadHref) && (
-          <DropdownMenuItem
-            onSelect={(e) => {
-              e.preventDefault();
-              onDownload?.();
-            }}
-            asChild={!!downloadHref && !onDownload}
-          >
-            {downloadHref && !onDownload ? (
-              <a href={downloadHref} download={downloadName} target="_blank" rel="noopener noreferrer">
-                <Share2 /> {t("Download / share")}
-              </a>
-            ) : (
-              <span>
-                <Share2 /> {t("Download")}
-              </span>
-            )}
+        <DropdownMenuItem onSelect={onDownload}>
+          <Download /> {t("Download")}
+        </DropdownMenuItem>
+        {onCopyUrl && (
+          <DropdownMenuItem onSelect={onCopyUrl}>
+            <Share2 /> {t("Copy URL")}
           </DropdownMenuItem>
         )}
         <DropdownMenuSeparator />

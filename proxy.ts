@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
 import {
   markdownForPath,
@@ -68,7 +69,24 @@ export async function proxy(request: NextRequest) {
     if (!isKnownRoute) return markdownResponse(markdownNotFound(pathname), 404);
   }
 
-  return addVaryAccept(await updateSession(request));
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.delete("x-script-nonce");
+  const isPage = !/^\/(?:api|auth)(?:\/|$)/.test(pathname);
+  const nonce = isPage && process.env.NODE_ENV === "production"
+    ? randomBytes(18).toString("base64")
+    : null;
+  const scriptPolicy = nonce ? `script-src 'nonce-${nonce}' 'strict-dynamic' 'self'; script-src-attr 'none'` : null;
+  if (nonce && scriptPolicy) {
+    requestHeaders.set("x-script-nonce", nonce);
+    requestHeaders.set("Content-Security-Policy", scriptPolicy);
+  }
+
+  const response = await updateSession(request, requestHeaders);
+  if (scriptPolicy) {
+    const policy = response.headers.get("Content-Security-Policy");
+    response.headers.set("Content-Security-Policy", policy ? `${policy}; ${scriptPolicy}` : scriptPolicy);
+  }
+  return addVaryAccept(response);
 }
 
 export const config = {

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { randomBytes } from "node:crypto";
 
 /**
  * Creates a `call_sessions` row for an outgoing call and broadcasts a
@@ -71,6 +72,7 @@ export async function POST(req: Request) {
     .from("call_sessions")
     .select("*")
     .eq("chat_id", chatId)
+    .or(`initiator_id.eq.${user.id},participants.cs.{${user.id}}`)
     .in("status", ["ringing", "active"])
     .order("started_at", { ascending: false })
     .limit(1)
@@ -79,7 +81,7 @@ export async function POST(req: Request) {
   let session = existing;
 
   if (!session) {
-    const roomName = `call-${chatId}-${Date.now().toString(36)}`;
+    const roomName = `call-${chatId}-${randomBytes(12).toString("hex")}`;
     const { data: inserted, error } = await supabase
       .from("call_sessions")
       .insert({

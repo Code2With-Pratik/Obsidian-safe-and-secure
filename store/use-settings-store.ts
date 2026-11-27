@@ -2,7 +2,6 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { createClient } from "@/lib/supabase/client";
 import {
   isCurrentPrivacyRequest,
   rollbackPrivacyValue
@@ -122,9 +121,17 @@ const PRIVACY_COLUMNS: Record<keyof PrivacyPrefs, string> = {
   allowScreenshots: "allow_screenshots"
 };
 
-const supabase = createClient();
 let privacyHydrationToken = 0;
 let privacyPendingWrites = 0;
+
+async function getPrivacyClient() {
+  try {
+    const { createClient } = await import("@/lib/supabase/client");
+    return createClient();
+  } catch {
+    return null;
+  }
+}
 
 function privacyFromRow(row: Record<string, unknown>): PrivacyPrefs {
   return {
@@ -257,11 +264,15 @@ export const useSettingsStore = create<SettingsState>()(
           privacyError: null
         });
 
-        const { data, error } = await supabase
-          .from("user_privacy_settings")
-          .upsert({ user_id: userId }, { onConflict: "user_id" })
-          .select("read_receipts, typing_indicator, last_seen, profile_photo, allow_screenshots")
-          .single();
+        const supabase = await getPrivacyClient();
+        if (token !== privacyHydrationToken) return;
+        const { data, error } = supabase
+          ? await supabase
+              .from("user_privacy_settings")
+              .upsert({ user_id: userId }, { onConflict: "user_id" })
+              .select("read_receipts, typing_indicator, last_seen, profile_photo, allow_screenshots")
+              .single()
+          : { data: null, error: null };
 
         if (token !== privacyHydrationToken) return;
         if (error || !data) {
@@ -320,14 +331,16 @@ export const useSettingsStore = create<SettingsState>()(
           user_id: userId,
           [PRIVACY_COLUMNS[key]]: v
         };
-        const { error } = await supabase
-          .from("user_privacy_settings")
-          .upsert(update, { onConflict: "user_id" });
+        const supabase = await getPrivacyClient();
+        if (!isCurrentPrivacyRequest(useSettingsStore.getState().privacyUserId, userId)) return;
+        const { error } = supabase
+          ? await supabase.from("user_privacy_settings").upsert(update, { onConflict: "user_id" })
+          : { error: new Error("Privacy client unavailable") };
 
         // Disabling last-seen also erases the previously published value.
         // The masked public profile view protects peers immediately even if
         // this best-effort cleanup request is delayed.
-        if (!error && key === "lastSeen" && !v) {
+        if (supabase && !error && key === "lastSeen" && !v) {
           await supabase.from("profiles").update({ last_seen_at: null }).eq("id", userId);
         }
 

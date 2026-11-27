@@ -29,22 +29,20 @@ import { useT } from "@/lib/i18n";
 export function FilePreviewDialog({
   items,
   startIndex,
-  onClose
+  onClose,
+  onDownload
 }: {
   /** All files in the current view — used for prev/next navigation. */
   items: VaultNode[];
   /** Index of the file the user clicked; null = dialog closed. */
   startIndex: number | null;
   onClose: () => void;
+  onDownload: (node: VaultNode) => void;
 }) {
   const t = useT();
   const [mounted, setMounted] = React.useState(false);
   const [index, setIndex] = React.useState(0);
   React.useEffect(() => setMounted(true), []);
-
-  // Vault state — a file flagged `vault` stays hidden until the vault is
-  // unlocked, even mid-navigation inside this dialog.
-  const unlocked = useVaultStore((s) => s.unlocked);
 
   // Whenever the dialog opens, jump to the clicked file.
   React.useEffect(() => {
@@ -56,8 +54,25 @@ export function FilePreviewDialog({
   const node = items[index] ?? null;
   const count = items.length;
   const hasNav = count > 1;
-  // A locked node is one flagged for the vault while the vault is locked.
-  const locked = !!node?.vault && !unlocked;
+  const locked = useVaultStore((s) => !!node && !s.unlocked && s.isProtected(node.id));
+  const previewUrlFor = useVaultStore((s) => s.previewUrlFor);
+  const [preview, setPreview] = React.useState<{ id: string; url?: string } | null>(null);
+  const previewId = open && !locked ? node?.id : undefined;
+  const previewUrl = preview?.id === previewId ? preview?.url : undefined;
+
+  React.useEffect(() => {
+    if (!previewId) return;
+    let active = true;
+    void previewUrlFor(previewId)
+      .catch(() => undefined)
+      .then((url) => {
+        if (active) setPreview({ id: previewId, url });
+      });
+    return () => {
+      active = false;
+      setPreview(null);
+    };
+  }, [previewId, previewUrlFor]);
 
   const prev = React.useCallback(
     () => setIndex((i) => (count === 0 ? 0 : (i - 1 + count) % count)),
@@ -124,23 +139,19 @@ export function FilePreviewDialog({
                   </p>
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
-                  {/* Download / open-in-tab are hidden while locked so a
-                      protected file can't be exfiltrated without the password. */}
-                  {node.url && !locked && (
-                    <a
-                      href={node.url}
-                      download={node.name}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                  {!locked && (
+                    <button
+                      type="button"
+                      onClick={() => onDownload(node)}
                       className="size-9 rounded-full glass-subtle grid place-items-center hover:bg-foreground/10"
-                      title={t("Download")}
+                      aria-label={t("Download")}
                     >
                       <Download className="size-4" />
-                    </a>
+                    </button>
                   )}
-                  {node.url && !locked && (
+                  {previewUrl && new URL(previewUrl).origin !== window.location.origin && (
                     <a
-                      href={node.url}
+                      href={previewUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="size-9 rounded-full glass-subtle grid place-items-center hover:bg-foreground/10"
@@ -168,7 +179,13 @@ export function FilePreviewDialog({
                 {locked ? (
                   <LockedStage key={node.id} />
                 ) : (
-                  <PreviewStage key={node.id} node={node} />
+                  <PreviewStage
+                    key={node.id}
+                    node={node}
+                    url={previewUrl}
+                    loading={preview?.id !== previewId}
+                    onDownload={() => onDownload(node)}
+                  />
                 )}
 
                 {/* Prev / Next chevrons — only when there's more than one item */}
@@ -274,12 +291,20 @@ function LockedStage() {
 }
 
 /** Renders the appropriate inline preview for a single node. */
-function PreviewStage({ node }: { node: VaultNode }) {
+function PreviewStage({ node, url, loading, onDownload }: {
+  node: VaultNode;
+  url?: string;
+  loading: boolean;
+  onDownload: () => void;
+}) {
   const t = useT();
-  const url = node.url ?? "";
   const kind = node.fileKind ?? "other";
   const isPdf =
     node.mime === "application/pdf" || node.name.toLowerCase().endsWith(".pdf");
+
+  if (loading && (isPdf || kind === "image" || kind === "video" || kind === "audio")) {
+    return <p role="status" className="py-12 text-sm text-muted-foreground">{t("Loading preview…")}</p>;
+  }
 
   if (kind === "image" && url) {
     return (
@@ -287,6 +312,7 @@ function PreviewStage({ node }: { node: VaultNode }) {
       <img
         src={url}
         alt={node.name}
+        referrerPolicy="no-referrer"
         className="max-w-full max-h-[78dvh] object-contain"
         draggable={false}
       />
@@ -320,11 +346,14 @@ function PreviewStage({ node }: { node: VaultNode }) {
     );
   }
 
-  if (isPdf && url) {
+  // Chromium's native PDF viewer cannot render inside a sandboxed iframe.
+  // Keep the embedded document on the separate storage origin.
+  if (isPdf && url && new URL(url).origin !== window.location.origin) {
     return (
       <iframe
         title={node.name}
         src={url}
+        referrerPolicy="no-referrer"
         className="w-full h-[78dvh] border-0 bg-white"
       />
     );
@@ -341,17 +370,13 @@ function PreviewStage({ node }: { node: VaultNode }) {
           {t("Preview not supported for this file type")}
         </p>
       </div>
-      {url && (
-        <a
-          href={url}
-          download={node.name}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 px-4 h-10 rounded-full bg-gradient-to-br from-violet-500 to-cyan-400 text-white text-sm font-medium shadow-glow"
-        >
-          <Download className="size-4" /> {t("Download")}
-        </a>
-      )}
+      <button
+        type="button"
+        onClick={onDownload}
+        className="inline-flex items-center gap-2 px-4 h-10 rounded-full bg-gradient-to-br from-violet-500 to-cyan-400 text-white text-sm font-medium shadow-glow"
+      >
+        <Download className="size-4" /> {t("Download")}
+      </button>
     </div>
   );
 }

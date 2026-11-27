@@ -21,10 +21,10 @@ export default function NotFound() {
           <Link href="/">Return home</Link>
         </Button>
         <nav aria-label="Error recovery" className="mt-6 flex flex-wrap justify-center gap-4 text-sm">
-          <Link href="/about" className="text-primary hover:underline">About</Link>
-          <Link href="/contact" className="text-primary hover:underline">Contact</Link>
-          <a href="/llms.txt" className="text-primary hover:underline">Agent instructions</a>
-          <a href="/sitemap.xml" className="text-primary hover:underline">Sitemap</a>
+          <Link href="/about" className="text-readable-accent hover:underline">About</Link>
+          <Link href="/contact" className="text-readable-accent hover:underline">Contact</Link>
+          <a href="/llms.txt" className="text-readable-accent hover:underline">Agent instructions</a>
+          <a href="/sitemap.xml" className="text-readable-accent hover:underline">Sitemap</a>
         </nav>
       </div>
     </div>

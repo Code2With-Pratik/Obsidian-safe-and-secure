@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
 import { AccessToken } from "livekit-server-sdk";
 import { createClient } from "@/lib/supabase/server";
+import { readBoundedJson } from "@/lib/read-bounded-json";
+import { isCallParticipant } from "@/lib/call-access";
+import { z } from "zod";
+
+const roomIdPattern = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const roomPattern = new RegExp(`^(ghost|call)-(${roomIdPattern})(-[a-z0-9]+)?$`);
+const tokenRequest = z.object({ roomName: z.string().max(128) });
 
 /**
  * Mints a short-lived LiveKit access token for the authenticated user, scoped
@@ -14,83 +21,89 @@ import { createClient } from "@/lib/supabase/server";
  *   NEXT_PUBLIC_LIVEKIT_URL  (same wss URL, exposed to the browser)
  */
 export async function POST(req: Request) {
-  let body: {
-    roomName?: string;
-    /** Optional ghost-room overrides — when set we mint the token with the
-     *  ghost handle as the LiveKit `identity` + `name` so peers see
-     *  "Whisper#1234" instead of the real profile. */
-    ghostIdentity?: string;
-    ghostName?: string;
-    ghostHue?: number;
-    ghostSeed?: string;
-  } = {};
-  try {
-    body = await req.json();
-  } catch {
-    /* allow empty body */
+  const supabase = await createClient();
+  const {
+    data: { user }
+  } = await supabase.auth.getUser();
+  if (!user || user.is_anonymous) {
+    return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
   }
-  const roomName = body.roomName;
-  if (!roomName) {
-    return NextResponse.json({ error: "roomName required" }, { status: 400 });
+
+  const body = tokenRequest.safeParse(await readBoundedJson(req, 4096).catch(() => null));
+  if (!body.success) {
+    return NextResponse.json({ error: "Valid room name required" }, { status: 400 });
   }
+  const { roomName } = body.data;
+  const room = roomPattern.exec(roomName);
+  if (!room || (room[1] === "ghost" && room[3])) {
+    return NextResponse.json({ error: "Valid room name required" }, { status: 400 });
+  }
+  const [, kind, roomId, sessionSuffix] = room;
 
   const apiKey = process.env.LIVEKIT_API_KEY;
   const apiSecret = process.env.LIVEKIT_API_SECRET;
   const url = process.env.LIVEKIT_URL ?? process.env.NEXT_PUBLIC_LIVEKIT_URL;
   if (!apiKey || !apiSecret || !url) {
-    return NextResponse.json(
-      { error: "LiveKit is not configured. Set LIVEKIT_URL / LIVEKIT_API_KEY / LIVEKIT_API_SECRET." },
-      { status: 500 }
-    );
-  }
-
-  // Verify Supabase auth before minting a token. Even ghost-room joins
-  // require a real signed-in user — only the LiveKit identity is anonymized.
-  const supabase = await createClient();
-  const {
-    data: { user }
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    return NextResponse.json({ error: "Calls are unavailable" }, { status: 503 });
   }
 
   let identity = user.id;
   let displayName: string;
   let metadata: string;
 
-  if (body.ghostIdentity) {
-    // Ghost-room path — verify the caller is actually a member of this
-    // room with the claimed handle so a user can't impersonate someone
-    // else's ghost identity.
-    if (roomName.startsWith("ghost-")) {
-      const claimedRoomId = roomName.slice("ghost-".length);
-      const { data: membership } = await supabase
+  if (kind === "ghost") {
+    const [{ data: membership }, { data: ghostRoom }] = await Promise.all([
+      supabase
         .from("ghost_room_members")
         .select("ghost_handle, ghost_hue, ghost_seed")
-        .eq("room_id", claimedRoomId)
+        .eq("room_id", roomId)
         .eq("user_id", user.id)
-        .maybeSingle();
-      if (!membership || membership.ghost_handle !== body.ghostIdentity) {
-        return NextResponse.json(
-          { error: "Not a member of this ghost room" },
-          { status: 403 }
-        );
-      }
-      identity = body.ghostIdentity;
-      displayName = body.ghostName ?? body.ghostIdentity;
-      metadata = JSON.stringify({
-        ghost: true,
-        hue: membership.ghost_hue,
-        seed: membership.ghost_seed
-      });
-    } else {
+        .maybeSingle(),
+      supabase
+        .from("ghost_rooms")
+        .select("expires_at")
+        .eq("id", roomId)
+        .maybeSingle()
+    ]);
+    if (!membership || !ghostRoom || (
+      ghostRoom.expires_at && Date.parse(ghostRoom.expires_at) <= Date.now()
+    )) {
       return NextResponse.json(
-        { error: "ghostIdentity is only valid for ghost-* rooms" },
-        { status: 400 }
+        { error: "Not a member of an open ghost room" },
+        { status: 403 }
       );
     }
+    identity = membership.ghost_handle;
+    displayName = membership.ghost_handle;
+    metadata = JSON.stringify({
+      ghost: true,
+      hue: membership.ghost_hue,
+      seed: membership.ghost_seed
+    });
   } else {
-    // Normal call path — surface real name + avatar so peers see who's who.
+    if (sessionSuffix) {
+      const { data: session } = await supabase
+        .from("call_sessions")
+        .select("initiator_id, participants")
+        .eq("room_name", roomName)
+        .eq("chat_id", roomId)
+        .in("status", ["ringing", "active"])
+        .maybeSingle();
+      if (!session || !isCallParticipant(session, user.id)) {
+        return NextResponse.json({ error: "Not a participant in this call" }, { status: 403 });
+      }
+    } else {
+      const { data: membership } = await supabase
+        .from("chat_members")
+        .select("user_id")
+        .eq("chat_id", roomId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (!membership) {
+        return NextResponse.json({ error: "Not a member of this chat" }, { status: 403 });
+      }
+    }
+
     const { data: profile } = await supabase
       .from("public_profiles")
       .select("name, username, avatar")
@@ -104,9 +117,7 @@ export async function POST(req: Request) {
     identity,
     name: displayName,
     metadata,
-    // Tokens are valid for 6h — plenty for a single call, short enough to
-    // limit blast radius if leaked.
-    ttl: 60 * 60 * 6
+    ttl: "15m"
   });
   at.addGrant({
     roomJoin: true,
@@ -117,5 +128,7 @@ export async function POST(req: Request) {
   });
 
   const token = await at.toJwt();
-  return NextResponse.json({ token, url });
+  return NextResponse.json({ token, url }, {
+    headers: { "Cache-Control": "private, no-store" }
+  });
 }

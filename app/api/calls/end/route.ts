@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { isCallParticipant } from "@/lib/call-access";
 
 /**
  * Ends a call session. If the call is still ringing (no one accepted) and the
@@ -32,6 +33,9 @@ export async function POST(req: Request) {
     .maybeSingle();
   if (fetchErr || !session) {
     return NextResponse.json({ error: "Call not found" }, { status: 404 });
+  }
+  if (!isCallParticipant(session, user.id)) {
+    return NextResponse.json({ error: "Not a participant in this call" }, { status: 403 });
   }
   if (session.status === "ended" || session.status === "rejected" || session.status === "missed") {
     return NextResponse.json({ session });

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { isCallParticipant } from "@/lib/call-access";
 
 /**
  * Mid-call invite — adds users to an already-running call session and
@@ -41,18 +42,14 @@ export async function POST(req: Request) {
   if (!session) {
     return NextResponse.json({ error: "Session not found" }, { status: 404 });
   }
-  if (session.status === "ended") {
-    return NextResponse.json({ error: "Call already ended" }, { status: 410 });
-  }
-  if (
-    session.initiator_id !== user.id &&
-    !(session.joined ?? []).includes(user.id) &&
-    !(session.participants ?? []).includes(user.id)
-  ) {
+  if (!isCallParticipant(session, user.id)) {
     return NextResponse.json(
       { error: "Only participants can invite others" },
       { status: 403 }
     );
+  }
+  if (session.status !== "ringing" && session.status !== "active") {
+    return NextResponse.json({ error: "Call is no longer available" }, { status: 410 });
   }
 
   // De-dupe — drop anyone already in the session.
@@ -69,10 +66,16 @@ export async function POST(req: Request) {
   const nextParticipants = Array.from(
     new Set<string>([...(session.participants ?? []), ...fresh])
   );
-  await supabase
+  const { data: updated, error: updateError } = await supabase
     .from("call_sessions")
     .update({ participants: nextParticipants })
-    .eq("id", sessionId);
+    .eq("id", sessionId)
+    .in("status", ["ringing", "active"])
+    .select("id")
+    .maybeSingle();
+  if (updateError || !updated) {
+    return NextResponse.json({ error: "Could not invite participants" }, { status: 409 });
+  }
 
   // Caller identity for the ring payload.
   const { data: callerProfile } = await supabase

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { isCallParticipant } from "@/lib/call-access";
 
 /**
  * Marks the authenticated user as joined on a ringing call session. Flips the
@@ -34,8 +35,11 @@ export async function POST(req: Request) {
   if (fetchErr || !session) {
     return NextResponse.json({ error: "Call not found" }, { status: 404 });
   }
-  if (session.status === "ended" || session.status === "rejected") {
-    return NextResponse.json({ error: "Call already ended" }, { status: 410 });
+  if (!isCallParticipant(session, user.id)) {
+    return NextResponse.json({ error: "Not a participant in this call" }, { status: 403 });
+  }
+  if (session.status !== "ringing" && session.status !== "active") {
+    return NextResponse.json({ error: "Call is no longer available" }, { status: 410 });
   }
 
   const joined: string[] = Array.isArray(session.joined) ? session.joined : [];

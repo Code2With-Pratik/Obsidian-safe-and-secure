@@ -6,14 +6,13 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { motion } from "framer-motion";
+import * as Dialog from "@radix-ui/react-dialog";
 import { Github, Loader2, LockKeyhole, Mail } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
-import { useAuthStore } from "@/store/use-auth-store";
-import { NovaMascot } from "@/components/nova-mascot";
+import { StaticNovaMascot } from "@/components/nova-mascot-art";
 import { useT } from "@/lib/i18n";
 import { login as supabaseLogin } from "@/lib/supabase/actions";
 import { useToast } from "@/components/ui/toaster";
@@ -25,8 +24,6 @@ const schema = z.object({
 });
 
 type FormValues = z.infer<typeof schema>;
-type ConsentChoice = "accepted" | "declined";
-
 export default function LoginPage() {
   const t = useT();
   const router = useRouter();
@@ -42,11 +39,8 @@ export default function LoginPage() {
   // Tracks which OAuth provider's button is currently mid-redirect so
   // we can render the inline spinner. Only one is active at a time.
   const [oauthBusy, setOauthBusy] = React.useState<"discord" | "github" | "google" | null>(null);
-  const [consentChoice, setConsentChoice] = React.useState<ConsentChoice | null>(null);
-
-  const handleConsentChoice = (choice: ConsentChoice) => {
-    setConsentChoice(choice);
-  };
+  const [showConsent, setShowConsent] = React.useState(true);
+  const loginForm = React.useRef<HTMLFormElement>(null);
 
   // Show whatever error the /auth/callback handler bounced back with —
   // e.g. user clicked cancel on the consent screen, or Supabase rejected
@@ -157,25 +151,28 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="grid min-h-dvh place-items-center px-6 py-10">
-      {consentChoice === null && (
-        <div className="fixed inset-0 z-50 bg-black/10">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35 }}
-            className="absolute bottom-4 right-4 max-w-sm w-[calc(100%-2rem)] rounded-2xl border border-black/50 bg-background/95 p-4 shadow-2xl backdrop-blur-xl dark:border-white/70 dark:bg-background/95"
+    <main className="grid min-h-dvh place-items-center px-6 pb-10 pt-20">
+      <Dialog.Root open={showConsent} onOpenChange={setShowConsent}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/10" />
+          <Dialog.Content
+            className="fixed bottom-4 end-4 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-2xl border border-black/50 bg-background p-4 shadow-2xl dark:border-white/70"
+            onPointerDownOutside={(event) => event.preventDefault()}
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              loginForm.current?.querySelector("input")?.focus();
+            }}
           >
             <div className="flex items-start gap-3">
-              <div className="mt-0.5 flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <div className="mt-0.5 flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-readable-accent">
                 <LockKeyhole className="size-4" />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">{t("Please review our Terms & Privacy Policy")}</p>
-                <p className="mt-1 text-xs text-muted-foreground">
+                <Dialog.Title className="text-sm font-semibold">{t("Please review our Terms & Privacy Policy")}</Dialog.Title>
+                <Dialog.Description className="mt-1 text-xs text-muted-foreground">
                   {t("By continuing, you agree to our Terms of Service and Privacy Policy.")}
-                </p>
-                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-primary">
+                </Dialog.Description>
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-readable-accent">
                   <Link href="/terms" className="hover:underline underline-offset-2">
                     {t("Terms of Service")}
                   </Link>
@@ -188,36 +185,22 @@ export default function LoginPage() {
             </div>
 
             <div className="mt-4 flex items-center justify-end gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => handleConsentChoice("declined")}
-              >
-                {t("Decline")}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => handleConsentChoice("accepted")}
-              >
-                {t("Accept")}
-              </Button>
+              <Dialog.Close asChild>
+                <Button type="button" variant="outline" size="sm">{t("Decline")}</Button>
+              </Dialog.Close>
+              <Dialog.Close asChild>
+                <Button type="button" variant="gradient" size="sm">{t("Accept")}</Button>
+              </Dialog.Close>
             </div>
-          </motion.div>
-        </div>
-      )}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
 
-      <div className="relative w-full max-w-md">
+      <div className="relative w-full max-w-md" inert={showConsent}>
         <div className="absolute inset-2 rounded-[2rem] bg-gradient-to-br from-violet-500/35 via-fuchsia-500/25 to-cyan-400/25 blur-3xl" />
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="relative w-full glass rounded-3xl border border-black/50 dark:border-white/70 p-8"
-        >
+        <div className="relative w-full glass rounded-3xl border border-black/50 dark:border-white/70 p-8">
         <div className="flex flex-col items-center text-center mb-8">
-          <NovaMascot size={56} />
+          <StaticNovaMascot size={56} />
           <h1 className="mt-5 text-2xl font-semibold tracking-tight">{t("Welcome back")}</h1>
           <p className="text-sm text-muted-foreground mt-1">{t("Sign in to continue to Obsidian")}</p>
         </div>
@@ -286,20 +269,29 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form ref={loginForm} method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="email">{t("Email")}</Label>
             <div className="relative">
               <Mail className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-              <Input id="email" type="email" placeholder="you@nova.app" className="pl-9" {...register("email")} />
+              <Input
+                id="email"
+                type="email"
+                autoComplete="username"
+                aria-invalid={!!errors.email}
+                aria-describedby={errors.email ? "email-error" : undefined}
+                placeholder="you@nova.app"
+                className="pl-9"
+                {...register("email")}
+              />
             </div>
-            {errors.email && <p className="text-xs text-destructive">{t(errors.email.message ?? "")}</p>}
+            {errors.email && <p id="email-error" role="alert" className="text-xs text-destructive">{t(errors.email.message ?? "")}</p>}
           </div>
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <Label htmlFor="password">{t("Password")}</Label>
-              <Link href="/recover" className="text-xs text-muted-foreground hover:text-primary">
+              <Link href="/recover" className="text-xs text-muted-foreground hover:text-readable-accent">
                 {t("Forgot?")}
               </Link>
             </div>
@@ -307,12 +299,15 @@ export default function LoginPage() {
               <LockKeyhole className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground z-10" />
               <PasswordInput
                 id="password"
+                autoComplete="current-password"
+                aria-invalid={!!errors.password}
+                aria-describedby={errors.password ? "password-error" : undefined}
                 placeholder="••••••••"
                 className="pl-9"
                 {...register("password")}
               />
             </div>
-            {errors.password && <p className="text-xs text-destructive">{t(errors.password.message ?? "")}</p>}
+            {errors.password && <p id="password-error" role="alert" className="text-xs text-destructive">{t(errors.password.message ?? "")}</p>}
           </div>
 
           <Button type="submit" variant="gradient" size="lg" className="w-full !h-12" disabled={isSubmitting}>
@@ -322,22 +317,22 @@ export default function LoginPage() {
 
         <p className="text-center text-sm text-muted-foreground mt-6">
           {t("New here?")}{" "}
-          <Link href="/register" className="text-primary hover:underline">
+          <Link href="/register" className="text-readable-accent hover:underline">
             {t("Create an account")}
           </Link>
         </p>
 
         <p className="text-center text-xs text-muted-foreground mt-4">
-          <Link href="/terms" className="hover:text-primary underline underline-offset-2 transition-colors">
+          <Link href="/terms" className="hover:text-readable-accent underline underline-offset-2 transition-colors">
             {t("Terms of Service")}
           </Link>
           {" · "}
-          <Link href="/privacy" className="hover:text-primary underline underline-offset-2 transition-colors">
+          <Link href="/privacy" className="hover:text-readable-accent underline underline-offset-2 transition-colors">
             {t("Privacy Policy")}
           </Link>
         </p>
-        </motion.div>
+        </div>
       </div>
-    </div>
+    </main>
   );
 }

@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { MotionConfig } from "framer-motion";
 import { useTheme } from "next-themes";
 import { ACCENTS, useSettingsStore } from "@/store/use-settings-store";
 import { RTL_LANGS, useLanguage } from "@/lib/i18n";
@@ -10,12 +9,9 @@ import { RTL_LANGS, useLanguage } from "@/lib/i18n";
  * Applies live appearance settings to the document:
  *  - accent  → rewrites the `--primary` / `--ring` HSL tokens app-wide
  *  - glass   → sets `--glass-scale` (consumed by the .glass* blur calc())
- *  - reduce-motion → toggles a `.reduce-motion` class + framer's MotionConfig
- *
- * Wraps the whole app so MotionConfig can globally damp transforms when the
- * user opts out of motion.
+ *  - reduce-motion → toggles a `.reduce-motion` class
  */
-export function SettingsEffects({ children }: { children: React.ReactNode }) {
+export function SettingsEffects() {
   const { resolvedTheme } = useTheme();
   const accent = useSettingsStore((s) => s.accent);
   const font = useSettingsStore((s) => s.font);
@@ -43,17 +39,14 @@ export function SettingsEffects({ children }: { children: React.ReactNode }) {
     }
   }, [accent, resolvedTheme]);
 
-  // Font → repoints `--font-sans` / `--font-display` at the chosen font's
-  // `--font-<id>` token (all of which are mounted on <html>). "default" clears
-  // the override so the base Inter (set via the next/font class) takes over.
+  // Font → repoints the document at the selected self-hosted font.
   React.useEffect(() => {
     const root = document.documentElement;
-    if (!font || font === "default") {
+    if (!font || font === "arima") {
       root.style.removeProperty("--font-sans");
-      root.style.removeProperty("--font-display");
     } else {
-      root.style.setProperty("--font-sans", `var(--font-${font})`);
-      root.style.setProperty("--font-display", `var(--font-${font})`);
+      const fontVariable = font === "default" ? "--font-inter" : `--font-${font}`;
+      root.style.setProperty("--font-sans", `var(${fontVariable}, system-ui)`);
     }
   }, [font]);
 
@@ -64,8 +57,7 @@ export function SettingsEffects({ children }: { children: React.ReactNode }) {
     document.documentElement.style.setProperty("--glass-scale", String(scale));
   }, [glass]);
 
-  // Reduce motion → CSS class (kills CSS animations/transitions). The
-  // MotionConfig below handles framer-motion.
+  // Reduce motion → CSS class (kills CSS animations/transitions).
   React.useEffect(() => {
     document.documentElement.classList.toggle("reduce-motion", reduceMotion);
   }, [reduceMotion]);
@@ -76,9 +68,5 @@ export function SettingsEffects({ children }: { children: React.ReactNode }) {
     document.documentElement.dir = RTL_LANGS.has(language) ? "rtl" : "ltr";
   }, [language]);
 
-  return (
-    <MotionConfig reducedMotion={reduceMotion ? "always" : "never"}>
-      {children}
-    </MotionConfig>
-  );
+  return null;
 }

@@ -8,18 +8,10 @@
  *
  * Calling Klipy from the browser hits CORS — this proxy avoids that AND
  * keeps the API key off the client bundle. The key is read from env var
- * KLIPY_API_KEY (server-only) and falls back to a hardcoded default so the
- * picker works without local setup.
+ * KLIPY_API_KEY (server-only).
  */
 import { NextResponse } from "next/server";
-
-const DEFAULT_KEY =
-  "ksiibSg9aEmbMMtG7yAjPLdIJ4daLefJIcxILpu8Da4lfS4bNiaFR72wvz8vPlEQ";
-
-const KLIPY_KEY =
-  (process.env.KLIPY_API_KEY && process.env.KLIPY_API_KEY.length > 0
-    ? process.env.KLIPY_API_KEY
-    : process.env.NEXT_PUBLIC_KLIPY_API_KEY) || DEFAULT_KEY;
+import { createClient } from "@/lib/supabase/server";
 
 const VALID_KINDS = new Set(["gifs", "stickers", "clips"]);
 
@@ -33,15 +25,25 @@ export async function GET(
   const { kind } = await context.params;
   if (!VALID_KINDS.has(kind)) {
     return NextResponse.json(
-      { error: `invalid kind '${kind}'` },
+      { error: "Invalid media kind" },
       { status: 400 }
     );
   }
 
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user || user.is_anonymous) {
+    return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  }
+  const apiKey = process.env.KLIPY_API_KEY?.trim();
+  if (!apiKey) {
+    return NextResponse.json({ error: "Media search is unavailable" }, { status: 503 });
+  }
+
   const url = new URL(req.url);
-  const q = (url.searchParams.get("q") ?? "").trim();
-  const limit = Math.min(48, Math.max(1, Number(url.searchParams.get("limit")) || 24));
-  const page = Math.max(1, Number(url.searchParams.get("page")) || 1);
+  const q = (url.searchParams.get("q") ?? "").trim().slice(0, 200);
+  const limit = Math.min(48, Math.max(1, Math.trunc(Number(url.searchParams.get("limit"))) || 24));
+  const page = Math.min(1000, Math.max(1, Math.trunc(Number(url.searchParams.get("page"))) || 1));
 
   const path = q ? "search" : "trending";
   const params = new URLSearchParams({
@@ -50,35 +52,26 @@ export async function GET(
   });
   if (q) params.set("q", q);
 
-  const upstream = `https://api.klipy.com/api/v1/${KLIPY_KEY}/${kind}/${path}?${params.toString()}`;
+  const upstream = `https://api.klipy.com/api/v1/${encodeURIComponent(apiKey)}/${kind}/${path}?${params.toString()}`;
 
   try {
     const res = await fetch(upstream, {
       headers: { Accept: "application/json" },
+      redirect: "error",
       // small cache window so repeated taps don't all hit Klipy
       next: { revalidate: 30 }
     });
-    const bodyText = await res.text();
     if (!res.ok) {
-      console.warn(`[klipy proxy] ${kind} ${path} → HTTP ${res.status}: ${bodyText.slice(0, 200)}`);
+      await res.body?.cancel().catch(() => undefined);
       return NextResponse.json(
-        { error: "klipy upstream", status: res.status, message: bodyText.slice(0, 500) },
+        { error: "Media search failed" },
         { status: 502 }
       );
     }
-    // Parse to surface body shape issues during dev; pass-through to client.
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(bodyText);
-    } catch {
-      console.warn(`[klipy proxy] ${kind} ${path} → non-JSON body: ${bodyText.slice(0, 200)}`);
-      return NextResponse.json({ error: "klipy non-json" }, { status: 502 });
-    }
-    return NextResponse.json(parsed, {
-      headers: { "Cache-Control": "public, max-age=20, stale-while-revalidate=60" }
+    return NextResponse.json(await res.json(), {
+      headers: { "Cache-Control": "private, max-age=20" }
     });
-  } catch (err) {
-    console.warn(`[klipy proxy] ${kind} fetch failed`, err);
-    return NextResponse.json({ error: "fetch failed" }, { status: 502 });
+  } catch {
+    return NextResponse.json({ error: "Media search failed" }, { status: 502 });
   }
 }

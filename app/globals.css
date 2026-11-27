@@ -34,8 +34,8 @@
     --glass-border: 0 0% 100% / 0.75;
     --glass-stroke: 240 10% 92% / 0.7;
 
-    --font-sans: "Inter", "Segoe UI", system-ui, sans-serif;
-    --font-display: "Inter", "Segoe UI", system-ui, sans-serif;
+    --font-sans: var(--font-arima, system-ui), "Segoe UI", sans-serif;
+    --font-display: var(--font-sans);
     --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
     /* Glass blur multiplier — driven by the "Glass intensity" setting.
@@ -189,6 +189,16 @@
     padding-block: 0.12em;
   }
 
+  :root:not(.dark) .neon-text {
+    background-image: linear-gradient(135deg, #6025aa, #147789, #a62666);
+  }
+
+  @media (forced-colors: active) {
+    .neon-text {
+      color: CanvasText;
+    }
+  }
+
   .ring-glow {
     box-shadow:
       0 0 0 1px hsl(var(--primary) / 0.5),
@@ -280,6 +290,14 @@
 @layer utilities {
   .text-balance { text-wrap: balance; }
   .text-pretty { text-wrap: pretty; }
+
+  .text-readable-accent {
+    color: color-mix(in srgb, hsl(var(--primary)) 48%, hsl(var(--foreground)));
+  }
+
+  .dark .text-readable-accent {
+    color: hsl(var(--primary));
+  }
 
   /* Reduce-motion — driven by the appearance setting. Dampens CSS
      animations + transitions globally (framer-motion is handled separately

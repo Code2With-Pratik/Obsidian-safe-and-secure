@@ -3,8 +3,45 @@
 import { create } from "zustand";
 import { createClient } from "@/lib/supabase/client";
 import { useAuthStore } from "./use-auth-store";
+import { useSettingsStore } from "./use-settings-store";
 
 const supabase = createClient();
+const pendingVaultUpdates = new Set<string>();
+const idleTimeoutMs = 5 * 60_000;
+let stopWatchingActivity: (() => void) | undefined;
+
+function watchVaultActivity(lock: () => void) {
+  let lastActivity = Date.now();
+  let timer: number;
+  const events = ["pointerdown", "pointermove", "keydown", "scroll"];
+  const recordActivity = () => { lastActivity = Date.now(); };
+  const checkIdle = () => {
+    window.clearTimeout(timer);
+    if (!useSettingsStore.getState().security.autoLockVault) return;
+    const remaining = idleTimeoutMs - (Date.now() - lastActivity);
+    if (remaining <= 0) lock();
+    else timer = window.setTimeout(checkIdle, remaining);
+  };
+  for (const event of events) {
+    window.addEventListener(event, recordActivity, { capture: true, passive: true });
+  }
+  document.addEventListener("visibilitychange", checkIdle);
+  const unsubscribe = useSettingsStore.subscribe((state, previous) => {
+    if (state.security.autoLockVault !== previous.security.autoLockVault) checkIdle();
+  });
+  checkIdle();
+  return () => {
+    window.clearTimeout(timer);
+    for (const event of events) window.removeEventListener(event, recordActivity, true);
+    document.removeEventListener("visibilitychange", checkIdle);
+    unsubscribe();
+  };
+}
+
+function startVaultAutoLock(lock: () => void) {
+  stopWatchingActivity?.();
+  stopWatchingActivity = watchVaultActivity(lock);
+}
 
 export type VaultFileKind =
   | "image"
@@ -31,8 +68,6 @@ export interface VaultNode {
   fileKind?: VaultFileKind;
   size?: number;
   mime?: string;
-  /** Signed download URL — minted on demand. Empty/undefined until requested. */
-  url?: string;
   /** Optional thumbnail data-URL (we generate one for images). */
   preview?: string;
   /** Internal: path inside the `vault` storage bucket. Used to mint signed
@@ -157,6 +192,7 @@ interface VaultState {
   /* ---- queries ---- */
   byParent: (parentId: string | null) => VaultNode[];
   pathTo: (id: string | null) => VaultNode[];
+  isProtected: (id: string) => boolean;
 
   /* ---- lifecycle ---- */
   fetchNodes: () => Promise<void>;
@@ -166,12 +202,11 @@ interface VaultState {
   createFolder: (name: string, parentId: string | null) => Promise<VaultNode | null>;
   rename: (id: string, name: string) => Promise<void>;
   toggleStar: (id: string) => Promise<void>;
-  toggleVault: (id: string) => Promise<void>;
+  toggleVault: (id: string) => Promise<boolean>;
   remove: (id: string) => Promise<void>;
-  /** Lazily mint + cache a signed download URL for a file. Returns the URL
-   *  string, or undefined if the node isn't a file / storage_path is empty.
-   *  URLs are signed for 1 hour — refreshing on demand is cheap. */
-  signedUrlFor: (id: string) => Promise<string | undefined>;
+  downloadFile: (id: string) => Promise<Blob | undefined>;
+  previewUrlFor: (id: string) => Promise<string | undefined>;
+  shareUrlFor: (id: string) => Promise<string | undefined>;
 
   /* ---- vault PIN (server-hashed) ---- */
   /** Initial PIN set. Returns true on success. */
@@ -197,14 +232,18 @@ export const useVaultStore = create<VaultState>((set, get) => ({
 
   pathTo: (id) => {
     const out: VaultNode[] = [];
+    const seen = new Set<string>();
     const all = get().nodes;
     let cur = id ? all.find((n) => n.id === id) ?? null : null;
-    while (cur) {
+    while (cur && !seen.has(cur.id)) {
+      seen.add(cur.id);
       out.unshift(cur);
       cur = cur.parentId ? all.find((n) => n.id === cur!.parentId) ?? null : null;
     }
     return out;
   },
+
+  isProtected: (id) => get().pathTo(id).some((node) => node.vault),
 
   fetchNodes: async () => {
     const me = useAuthStore.getState().user;
@@ -221,6 +260,7 @@ export const useVaultStore = create<VaultState>((set, get) => ({
       supabase.rpc("used_vault_bytes"),
       supabase.from("vault_secrets").select("user_id").maybeSingle()
     ]);
+    if (useAuthStore.getState().user?.id !== me.id) return;
     const nodes = ((nodesRes.data ?? []) as VaultNodeRow[]).map(rowToNode);
     set({
       nodes,
@@ -395,16 +435,22 @@ export const useVaultStore = create<VaultState>((set, get) => ({
 
   toggleVault: async (id) => {
     const cur = get().nodes.find((n) => n.id === id);
-    if (!cur) return;
+    if (!cur || pendingVaultUpdates.has(id) || !get().hasPassword) return false;
+    if (cur.vault && !get().unlocked) return false;
     const next = !cur.vault;
-    set((s) => ({
-      nodes: s.nodes.map((n) => (n.id === id ? { ...n, vault: next } : n))
-    }));
-    const { error } = await supabase.from("vault_nodes").update({ vaulted: next }).eq("id", id);
-    if (error) {
+    pendingVaultUpdates.add(id);
+    try {
+      const { data, error } = await supabase.from("vault_nodes")
+        .update({ vaulted: next }).eq("id", id).select("id").maybeSingle();
+      if (error || !data) return false;
       set((s) => ({
-        nodes: s.nodes.map((n) => (n.id === id ? { ...n, vault: !next } : n))
+        nodes: s.nodes.map((n) => (n.id === id ? { ...n, vault: next } : n))
       }));
+      return true;
+    } catch {
+      return false;
+    } finally {
+      pendingVaultUpdates.delete(id);
     }
   },
 
@@ -450,52 +496,99 @@ export const useVaultStore = create<VaultState>((set, get) => ({
     }
   },
 
-  signedUrlFor: async (id) => {
-    const node = get().nodes.find((n) => n.id === id);
-    if (!node || node.kind !== "file" || !node.storagePath) return undefined;
-    // Cached URL on the in-memory node — refresh after 50 minutes by
-    // re-signing. We trust the recent value within the same render burst.
-    if (node.url) return node.url;
-    const { data } = await supabase.storage
-      .from("vault")
-      .createSignedUrl(node.storagePath, 60 * 60); // 1 hour
-    if (!data?.signedUrl) return undefined;
-    set((s) => ({
-      nodes: s.nodes.map((n) => (n.id === id ? { ...n, url: data.signedUrl } : n))
-    }));
-    return data.signedUrl;
+  downloadFile: async (id) => {
+    const userId = useAuthStore.getState().user?.id;
+    const node = get().pathTo(id).at(-1);
+    if (!userId || !node?.storagePath || node.kind !== "file") return undefined;
+    if (!get().unlocked && get().isProtected(id)) return undefined;
+
+    const { data } = await supabase.storage.from("vault").download(node.storagePath, {}, { cache: "no-store" });
+    if (useAuthStore.getState().user?.id !== userId) return undefined;
+    if (get().pathTo(id).at(-1)?.storagePath !== node.storagePath) return undefined;
+    if (!get().unlocked && get().isProtected(id)) return undefined;
+    return data ?? undefined;
+  },
+
+  previewUrlFor: async (id) => {
+    const userId = useAuthStore.getState().user?.id;
+    const node = get().pathTo(id).at(-1);
+    if (!userId || !node?.storagePath || node.kind !== "file") return undefined;
+    if (!get().unlocked && get().isProtected(id)) return undefined;
+
+    const { data } = await supabase.storage.from("vault").createSignedUrl(node.storagePath, 5 * 60);
+    if (useAuthStore.getState().user?.id !== userId) return undefined;
+    if (get().pathTo(id).at(-1)?.storagePath !== node.storagePath) return undefined;
+    if (!get().unlocked && get().isProtected(id)) return undefined;
+    return data?.signedUrl;
+  },
+
+  shareUrlFor: async (id) => {
+    const userId = useAuthStore.getState().user?.id;
+    const path = get().pathTo(id);
+    const node = path.at(-1);
+    const preventsSharing = (item: VaultNode) => item.vault || pendingVaultUpdates.has(item.id);
+    if (!userId || !node?.storagePath || node.kind !== "file" || path.some(preventsSharing)) return undefined;
+
+    const { data } = await supabase.storage.from("vault").createSignedUrl(node.storagePath, 60 * 60);
+    const currentPath = get().pathTo(id);
+    const current = currentPath.at(-1);
+    if (!data?.signedUrl || useAuthStore.getState().user?.id !== userId ||
+        current?.storagePath !== node.storagePath || currentPath.some(preventsSharing)) return undefined;
+
+    const url = new URL(data.signedUrl);
+    url.searchParams.set("download", current.name);
+    return url.href;
   },
 
   setVaultPassword: async (pin) => {
-    if (!pin || pin.length < 4) return false;
-    const { error } = await supabase.rpc("set_vault_pin", { _new_pin: pin });
-    if (error) return false;
+    const userId = useAuthStore.getState().user?.id;
+    if (!userId || !pin || pin.length < 4) return false;
+    const { data, error } = await supabase.rpc("set_vault_pin", { _new_pin: pin });
+    if (error || !data || useAuthStore.getState().user?.id !== userId) return false;
     set({ hasPassword: true, unlocked: true });
+    startVaultAutoLock(get().lock);
     return true;
   },
 
   unlock: async (pin) => {
+    const userId = useAuthStore.getState().user?.id;
+    if (!userId) return false;
     if (!get().hasPassword) {
       // No PIN row yet — first-time set + unlock in one flow.
       return get().setVaultPassword(pin);
     }
     const { data, error } = await supabase.rpc("verify_vault_pin", { _pin: pin });
-    if (error || data !== true) return false;
+    if (error || data !== true || useAuthStore.getState().user?.id !== userId) return false;
     set({ unlocked: true });
+    startVaultAutoLock(get().lock);
     return true;
   },
 
-  lock: () => set({ unlocked: false }),
+  lock: () => {
+    stopWatchingActivity?.();
+    stopWatchingActivity = undefined;
+    set({ unlocked: false });
+  },
 
   changePassword: async (currentPin, newPin) => {
-    if (!newPin || newPin.length < 4) return false;
+    const userId = useAuthStore.getState().user?.id;
+    if (!userId || !newPin || newPin.length < 4) return false;
     if (!get().hasPassword) return get().setVaultPassword(newPin);
     const { data, error } = await supabase.rpc("change_vault_pin", {
       _current_pin: currentPin,
       _new_pin: newPin
     });
-    if (error || data === null) return false;
+    if (error || !data || useAuthStore.getState().user?.id !== userId) return false;
     set({ hasPassword: true, unlocked: true });
+    startVaultAutoLock(get().lock);
     return true;
   }
 }));
+
+if (typeof window !== "undefined") {
+  useAuthStore.subscribe((state, previous) => {
+    if (state.user?.id === previous.user?.id) return;
+    useVaultStore.getState().lock();
+    useVaultStore.setState({ nodes: [], hasPassword: false, quotaUsed: 0, loading: false });
+  });
+}

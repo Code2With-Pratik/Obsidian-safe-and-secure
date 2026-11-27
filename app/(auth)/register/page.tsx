@@ -7,13 +7,12 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useT } from "@/lib/i18n";
-import { motion } from "framer-motion";
 import { Loader2, LockKeyhole, Mail, User2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
-import { NovaMascot } from "@/components/nova-mascot";
+import { StaticNovaMascot } from "@/components/nova-mascot-art";
 import { signup as supabaseSignup } from "@/lib/supabase/actions";
 import { useToast } from "@/components/ui/toaster";
 
@@ -68,29 +67,24 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="grid min-h-dvh place-items-center px-6 py-10">
+    <main className="grid min-h-dvh place-items-center px-6 pb-10 pt-20">
       <div className="relative w-full max-w-md">
         <div className="absolute inset-2 rounded-[2rem] bg-gradient-to-br from-violet-500/35 via-fuchsia-500/25 to-cyan-400/25 blur-3xl" />
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="relative w-full glass rounded-3xl border border-black/50 dark:border-white/70 p-8"
-        >
+        <div className="relative w-full glass rounded-3xl border border-black/50 dark:border-white/70 p-8">
         <div className="flex flex-col items-center text-center mb-7">
-          <NovaMascot size={56} />
+          <StaticNovaMascot size={56} />
           <h1 className="mt-5 text-2xl font-semibold tracking-tight">{t("Create your Obsidian")}</h1>
           <p className="text-sm text-muted-foreground mt-1">
             {t("One identity. Infinite ways to connect.")}
           </p>
         </div>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <form method="post" onSubmit={handleSubmit(onSubmit)} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="name">{t("Full name")}</Label>
             <div className="relative">
               <User2 className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-              <Input id="name" placeholder="Aria Vance" className="pl-9" {...register("name")} />
+              <Input id="name" autoComplete="name" placeholder="Aria Vance" className="pl-9" {...register("name")} />
             </div>
             {errors.name && <p className="text-xs text-destructive">{t(errors.name.message ?? "")}</p>}
           </div>
@@ -99,7 +93,7 @@ export default function RegisterPage() {
             <Label htmlFor="email">{t("Email")}</Label>
             <div className="relative">
               <Mail className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
-              <Input id="email" type="email" placeholder="you@nova.app" className="pl-9" {...register("email")} />
+              <Input id="email" type="email" autoComplete="email" placeholder="you@nova.app" className="pl-9" {...register("email")} />
             </div>
             {errors.email && <p className="text-xs text-destructive">{t(errors.email.message ?? "")}</p>}
           </div>
@@ -109,13 +103,13 @@ export default function RegisterPage() {
               <Label htmlFor="password">{t("Password")}</Label>
               <div className="relative">
                 <LockKeyhole className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground z-10" />
-                <PasswordInput id="password" className="pl-9" {...register("password")} />
+                <PasswordInput id="password" autoComplete="new-password" className="pl-9" {...register("password")} />
               </div>
               {errors.password && <p className="text-xs text-destructive">{t(errors.password.message ?? "")}</p>}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="confirm">{t("Confirm")}</Label>
-              <PasswordInput id="confirm" {...register("confirm")} />
+              <PasswordInput id="confirm" autoComplete="new-password" {...register("confirm")} />
               {errors.confirm && <p className="text-xs text-destructive">{t(errors.confirm.message ?? "")}</p>}
             </div>
           </div>
@@ -134,12 +128,12 @@ export default function RegisterPage() {
 
         <p className="text-center text-sm text-muted-foreground mt-6">
           {t("Have an account?")}{" "}
-          <Link href="/login" className="text-primary hover:underline">
+          <Link href="/login" className="text-readable-accent hover:underline">
             {t("Sign in")}
           </Link>
         </p>
-        </motion.div>
+        </div>
       </div>
-    </div>
+    </main>
   );
 }

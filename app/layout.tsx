@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import {
   Inter,
   JetBrains_Mono,
@@ -26,11 +26,14 @@ import {
   normalizeLanguageCode,
   RTL_LANGS
 } from "@/lib/languages";
+import { hasSupabaseSessionCookie } from "@/lib/supabase/session-cookie";
+import { loadDictionary } from "@/lib/translations";
 
 const inter = Inter({
   subsets: ["latin"],
-  variable: "--font-sans",
-  display: "swap"
+  variable: "--font-inter",
+  display: "swap",
+  preload: false
 });
 
 const jbMono = JetBrains_Mono({
@@ -147,10 +150,12 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const cookieStore = await cookies();
+  const [cookieStore, requestHeaders] = await Promise.all([cookies(), headers()]);
+  const nonce = requestHeaders.get("x-script-nonce") ?? undefined;
   const initialLanguage = normalizeLanguageCode(
     cookieStore.get(LANGUAGE_COOKIE_NAME)?.value
   );
+  const initialDictionary = await loadDictionary(initialLanguage ?? "en");
   const structuredData = JSON.stringify(getStructuredData()).replace(/</g, "\\u003c");
 
   return (
@@ -167,9 +172,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="min-h-dvh font-sans antialiased">
         <script
           type="application/ld+json"
+          nonce={nonce}
           dangerouslySetInnerHTML={{ __html: structuredData }}
         />
-        <AppProviders initialLanguage={initialLanguage}>
+        <AppProviders
+          nonce={nonce}
+          initialLanguage={initialLanguage}
+          initialDictionary={initialDictionary}
+          hasSessionCookie={hasSupabaseSessionCookie(cookieStore)}
+        >
           <TooltipProvider delayDuration={200}>
             {children}
           </TooltipProvider>

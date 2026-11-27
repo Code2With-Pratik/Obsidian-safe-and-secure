@@ -417,9 +417,9 @@ That single script creates / migrates everything the app needs:
 
 The script is **idempotent** — re-run it any time you pull schema changes; nothing is destructive.
 
-### Auth setup (optional)
+### Auth setup
 
-- Email/password auth works out of the box.
+- Enable **Confirm email** in Supabase Authentication. Set `NEXT_PUBLIC_SITE_URL` and add your deployment's `/auth/callback`, `/auth/callback?next=/username`, and `/auth/callback?next=/reset-password` URLs to the Supabase redirect allowlist.
 - For Google / GitHub / Apple login, enable the providers in **Authentication → Providers** in the Supabase dashboard and add the OAuth credentials.
 
 ---
@@ -449,7 +449,7 @@ Copy `.env.example` to `.env.local` and configure the services you want to enabl
 | --- | :---: | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | Yes | Public | Supabase project URL used by browser and server clients |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Yes | Public | Supabase publishable key used for authenticated client access |
-| `SUPABASE_SECRET_KEY` | For full auth flows | Server only | Supabase Admin API access, including pre-confirmed signup |
+| `SUPABASE_SECRET_KEY` | For device-session administration | Server only | Supabase Admin API access for device sessions |
 | `NEXT_PUBLIC_SITE_URL` | Yes in production | Public | Canonical application URL for authentication redirects |
 | `ORGANIZATION_NAME` | For complete organization schema | Public output | Public name of the organization that maintains the product |
 | `ORGANIZATION_CONTACT_EMAIL` | For complete organization schema | Public output | Support email emitted through homepage JSON-LD |

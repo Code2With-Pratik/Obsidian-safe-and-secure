@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { isCallParticipant } from "@/lib/call-access";
 
 /**
  * Records a decline from the authenticated user. If every invitee has now
@@ -33,7 +34,10 @@ export async function POST(req: Request) {
   if (fetchErr || !session) {
     return NextResponse.json({ error: "Call not found" }, { status: 404 });
   }
-  if (session.status === "ended" || session.status === "rejected") {
+  if (!isCallParticipant(session, user.id)) {
+    return NextResponse.json({ error: "Not a participant in this call" }, { status: 403 });
+  }
+  if (session.status !== "ringing" && session.status !== "active") {
     return NextResponse.json({ session });
   }
 

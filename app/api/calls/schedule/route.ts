@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { randomBytes } from "node:crypto";
 
 /**
  * Schedule a call for a future time. Persists a `call_sessions` row with
@@ -78,7 +79,7 @@ export async function POST(req: Request) {
       .filter((id) => id !== user.id);
   }
 
-  const roomName = `call-${chatId}-${Date.now().toString(36)}`;
+  const roomName = `call-${chatId}-${randomBytes(12).toString("hex")}`;
   const { data: inserted, error } = await supabase
     .from("call_sessions")
     .insert({

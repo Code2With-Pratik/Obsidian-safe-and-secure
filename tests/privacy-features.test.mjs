@@ -193,7 +193,6 @@ test("peer profile consumers use the masked profile surface", () => {
     "features/chat/chat-details-panel.tsx",
     "features/chat/chat-members-card.tsx",
     "features/chat/new-group-dialog.tsx",
-    "features/chat/share-profile-sheet.tsx",
     "features/ai/tools/handlers.ts",
     "app/api/calls/start/route.ts",
     "app/api/calls/invite/route.ts",
@@ -202,6 +201,9 @@ test("peer profile consumers use the masked profile surface", () => {
   for (const file of peerConsumers) {
     assert.match(read(file), /\.from\(["']public_profiles["']\)/, file);
   }
+  const profileSharing = read("features/chat/share-profile-sheet.tsx");
+  assert.doesNotMatch(profileSharing, /\.from\(["'](?:public_)?profiles["']\)/);
+  assert.match(profileSharing, /chat\.type === "dm"/);
   assert.doesNotMatch(read("components/stories/story-layer.tsx"), /cached\.avatar\s*\|\|\s*`https:\/\/api\.dicebear/);
   assert.match(read("store/use-stories-store.ts"), /profileMap\[me\.id\] = \{/);
 });

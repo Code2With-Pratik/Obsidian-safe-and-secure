@@ -5,14 +5,15 @@ import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { ShieldCheck, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useAuthStore } from "@/store/use-auth-store";
 import { useT } from "@/lib/i18n";
+import { createClient } from "@/lib/supabase/client";
 
 export default function TwoFactorPage() {
   const t = useT();
   const router = useRouter();
-  const login = useAuthStore((s) => s.login);
   const [code, setCode] = React.useState<string[]>(Array(6).fill(""));
+  const [verifying, setVerifying] = React.useState(false);
+  const [error, setError] = React.useState("");
   const inputs = React.useRef<HTMLInputElement[]>([]);
 
   const onChange = (idx: number, v: string) => {
@@ -43,12 +44,37 @@ export default function TwoFactorPage() {
 
   // Guard so pressing Enter and clicking Verify can't both fire (double-nav).
   const verifiedRef = React.useRef(false);
-  const handleVerify = React.useCallback(() => {
-    if (verifiedRef.current) return;
+  const handleVerify = async () => {
+    if (!filled || verifiedRef.current) return;
     verifiedRef.current = true;
-    login();
-    router.push("/chats");
-  }, [login, router]);
+    setVerifying(true);
+    setError("");
+
+    try {
+      const supabase = createClient();
+      const { data, error: factorsError } = await supabase.auth.mfa.listFactors();
+      if (factorsError || !data.totp.length) {
+        setError(t("No authenticator is available for this session. Sign in again to continue."));
+        return;
+      }
+
+      const { error: verificationError } = await supabase.auth.mfa.challengeAndVerify({
+        factorId: data.totp[0].id,
+        code: code.join("")
+      });
+      if (verificationError) {
+        setError(t("Verification failed. Check your code and try again."));
+        return;
+      }
+
+      router.replace("/chats");
+    } catch {
+      setError(t("Verification is unavailable. Try again in a moment."));
+    } finally {
+      verifiedRef.current = false;
+      setVerifying(false);
+    }
+  };
 
   return (
     <div className="grid min-h-dvh place-items-center px-6 py-10">
@@ -87,7 +113,10 @@ export default function TwoFactorPage() {
               }}
               maxLength={1}
               inputMode="numeric"
-              className="size-12 md:size-14 text-center text-2xl font-semibold rounded-xl glass border border-border/60 focus:outline-none focus:ring-2 focus:ring-primary"
+              aria-label={`${t("Code digit")} ${i + 1}`}
+              autoComplete={i === 0 ? "one-time-code" : "off"}
+              disabled={verifying}
+              className="min-w-0 flex-1 h-11 sm:h-14 text-center text-2xl font-semibold rounded-xl glass border border-border/60 focus:outline-none focus:ring-2 focus:ring-primary"
             />
           ))}
         </div>
@@ -96,18 +125,14 @@ export default function TwoFactorPage() {
           variant="gradient"
           size="lg"
           className="w-full mt-7 !h-12"
-          disabled={!filled}
+          disabled={!filled || verifying}
           onClick={handleVerify}
         >
           {t("Verify")}
           <ArrowRight />
         </Button>
 
-        <div className="mt-6 text-center text-xs text-muted-foreground">
-          {t("Didn't get a code?")}{" "}
-          <button className="text-primary hover:underline">{t("Resend")}</button> · {t("or use a")}{" "}
-          <button className="text-primary hover:underline">{t("backup code")}</button>
-        </div>
+        {error && <p role="alert" className="mt-4 text-center text-sm text-destructive">{error}</p>}
       </motion.div>
     </div>
   );

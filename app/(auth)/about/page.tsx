@@ -18,7 +18,7 @@ export default function AboutPage() {
         </Link>
 
         <header className="max-w-3xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-primary">{t("About")}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-readable-accent">{t("About")}</p>
           <h1 className="mt-4 text-4xl font-display font-semibold tracking-tight md:text-6xl">
             {t("One place for secure communication and creative collaboration.")}
           </h1>
@@ -59,17 +59,17 @@ export default function AboutPage() {
           <div className="mt-6 flex flex-wrap gap-4 text-sm">
             <a
               href="https://github.com/Code2With-Pratik/Obsidian-safe-and-secure"
-              className="text-primary hover:underline"
+              className="text-readable-accent hover:underline"
             >
               {t("Source repository")}
             </a>
             <a
               href="https://deepwiki.com/Code2With-Pratik/Obsidian-safe-and-secure"
-              className="text-primary hover:underline"
+              className="text-readable-accent hover:underline"
             >
               {t("Technical documentation")}
             </a>
-            <Link href="/contact" className="text-primary hover:underline">{t("Contact & support")}</Link>
+            <Link href="/contact" className="text-readable-accent hover:underline">{t("Contact & support")}</Link>
           </div>
         </section>
       </article>

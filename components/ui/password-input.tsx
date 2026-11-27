@@ -17,8 +17,6 @@ import { cn } from "@/lib/utils";
  *      submit the form when clicked.
  *    • `aria-label` flips between Show/Hide so screen readers narrate
  *      the action, not just the icon.
- *    • `aria-pressed` reflects current state so AT users hear whether
- *      the password is currently revealed.
  *
  *  Compatible with react-hook-form: `forwardRef` passes the ref to the
  *  underlying input so `register("password")` works unchanged.
@@ -41,12 +39,10 @@ export const PasswordInput = React.forwardRef<HTMLInputElement, InputProps>(
           type="button"
           onClick={() => setVisible((v) => !v)}
           aria-label={visible ? "Hide password" : "Show password"}
-          aria-pressed={visible}
           // Sit perfectly centered against the input's height. The hit
           // area is wider than the icon so taps on mobile land easily
           // without resizing the input.
-          className="absolute right-2 top-1/2 -translate-y-1/2 grid place-items-center size-7 rounded-md text-muted-foreground hover:text-foreground hover:bg-foreground/5 transition"
-          tabIndex={-1}
+          className="absolute right-2 top-1/2 -translate-y-1/2 grid place-items-center size-7 rounded-md text-muted-foreground hover:text-foreground hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition"
         >
           {visible ? (
             <EyeOff className="size-4" />

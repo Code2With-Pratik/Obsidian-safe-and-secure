@@ -366,9 +366,9 @@ const handlers: Record<string, AIToolHandler> = {
   searchVault: async (args) => {
     const q = String(args.query ?? "").trim().toLowerCase();
     if (!q) return { results: [] };
-    const nodes = useVaultStore.getState().nodes;
-    const matches = nodes
-      .filter((n) => n.kind === "file" && n.name.toLowerCase().includes(q))
+    const vault = useVaultStore.getState();
+    const matches = vault.nodes
+      .filter((n) => n.kind === "file" && !vault.isProtected(n.id) && n.name.toLowerCase().includes(q))
       .slice(0, 20)
       .map((n) => ({
         id: n.id,

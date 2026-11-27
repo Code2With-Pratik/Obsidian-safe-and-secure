@@ -3,6 +3,7 @@
 import * as React from "react";
 import { motion, useAnimation } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { NovaMascotBody } from "@/components/nova-mascot-art";
 
 export type Mood = "happy" | "smile" | "wink" | "sleepy" | "shy" | "curious" | "excited" | "meh";
 
@@ -97,40 +98,13 @@ export function NovaMascot({ className, size = 160, mood, animated = true }: Pro
           background:
             "radial-gradient(closest-side, #F0ABFC, #A5B4FC 45%, transparent 70%)"
         }}
-        animate={{ opacity: [0.5, 0.85, 0.5] }}
-        transition={{ duration: 3.4, repeat: Infinity }}
+        animate={animated ? { opacity: [0.5, 0.85, 0.5] } : undefined}
+        transition={animated ? { duration: 3.4, repeat: Infinity } : undefined}
       />
 
-      {/* body — soft pastel ball */}
-      <div className="absolute inset-0 rounded-full overflow-hidden shadow-[0_24px_60px_-16px_rgba(99,102,241,0.4)]">
-        {/* primary gradient */}
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              "radial-gradient(70% 70% at 30% 30%, #FFE4F0 0%, #FBCFE8 35%, #C7D2FE 70%, #A5B4FC 100%)"
-          }}
-        />
-        {/* soft highlight */}
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              "radial-gradient(40% 30% at 28% 22%, rgba(255,255,255,0.85), transparent 60%)"
-          }}
-        />
-        {/* bottom shadow */}
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              "radial-gradient(60% 40% at 70% 90%, rgba(167,139,250,0.4), transparent 60%)"
-          }}
-        />
-
-        {/* face */}
+      <NovaMascotBody>
         <Face mood={auto} animated={animated} />
-      </div>
+      </NovaMascotBody>
     </motion.div>
   );
 }

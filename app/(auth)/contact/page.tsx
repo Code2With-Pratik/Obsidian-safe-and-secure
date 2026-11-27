@@ -18,7 +18,7 @@ export default function ContactPage() {
         </Link>
 
         <header className="max-w-3xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-primary">
+          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-readable-accent">
             {t("Contact & support")}
           </p>
           <h1 className="mt-4 text-4xl font-display font-semibold tracking-tight md:text-6xl">
@@ -40,7 +40,7 @@ export default function ContactPage() {
                 </p>
                 <a
                   href="https://github.com/Code2With-Pratik/Obsidian-safe-and-secure/issues"
-                  className="mt-4 inline-block text-sm text-primary hover:underline"
+                  className="mt-4 inline-block text-sm text-readable-accent hover:underline"
                 >
                   {t("Open GitHub issues")}
                 </a>
@@ -59,11 +59,11 @@ export default function ContactPage() {
                 <div className="mt-4 flex flex-wrap gap-4 text-sm">
                   <a
                     href="https://deepwiki.com/Code2With-Pratik/Obsidian-safe-and-secure"
-                    className="text-primary hover:underline"
+                    className="text-readable-accent hover:underline"
                   >
                     {t("Browse DeepWiki")}
                   </a>
-                  <a href="/llms.txt" className="text-primary hover:underline">{t("Read llms.txt")}</a>
+                  <a href="/llms.txt" className="text-readable-accent hover:underline">{t("Read llms.txt")}</a>
                 </div>
               </div>
             </div>
@@ -77,7 +77,7 @@ export default function ContactPage() {
                 <p className="mt-3 leading-7 text-muted-foreground">
                   {t("Review the privacy policy before raising a data-handling question. Never put passwords, access tokens, private keys, personal messages, user records, or other sensitive information in a public issue. For a potential vulnerability, provide only a non-destructive summary until a private reporting channel has been agreed with the project maintainer.")}
                 </p>
-                <Link href="/privacy" className="mt-4 inline-block text-sm text-primary hover:underline">
+                <Link href="/privacy" className="mt-4 inline-block text-sm text-readable-accent hover:underline">
                   {t("Read the privacy policy")}
                 </Link>
               </div>

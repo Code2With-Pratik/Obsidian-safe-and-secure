@@ -13,7 +13,7 @@ const buttonVariants = cva(
         default:
           "bg-primary text-primary-foreground shadow-glow hover:shadow-[0_0_60px_-8px_hsl(var(--primary)/0.6)]",
         gradient:
-          "text-white bg-gradient-to-tr from-violet-500 via-fuchsia-500 to-cyan-500 shadow-glow hover:brightness-110",
+          "text-white bg-gradient-to-tr from-violet-700 via-fuchsia-700 to-cyan-700 shadow-glow hover:brightness-105",
         glass:
           "glass text-foreground hover:bg-foreground/5",
         outline:

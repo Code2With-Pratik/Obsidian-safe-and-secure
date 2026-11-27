@@ -1627,9 +1627,18 @@ function ProfileCardBubble({
       return;
     }
     if (contact.url) {
-      window.open(contact.url, "_blank", "noopener,noreferrer");
-    } else if (contact.username) {
-      window.open(`/profile/${contact.username}`, "_blank", "noopener,noreferrer");
+      try {
+        const url = new URL(contact.url, window.location.origin);
+        if (url.protocol === "https:" || url.protocol === "http:") {
+          window.open(url.href, "_blank", "noopener,noreferrer");
+          return;
+        }
+      } catch {
+        // Fall back to the username when the shared URL is malformed.
+      }
+    }
+    if (contact.username) {
+      window.open(`/profile/${encodeURIComponent(contact.username)}`, "_blank", "noopener,noreferrer");
     }
   };
 

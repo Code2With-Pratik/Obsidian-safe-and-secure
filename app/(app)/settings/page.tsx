@@ -57,6 +57,7 @@ import { useLanguage, useT } from "@/lib/i18n";
 import { LanguageFlag } from "@/components/language-flag";
 import { cn } from "@/lib/utils";
 import { logout as supabaseLogout } from "@/lib/supabase/actions";
+import { createClient } from "@/lib/supabase/client";
 
 const sections = [
   { id: "appearance", label: "Appearance", icon: Palette },
@@ -460,21 +461,9 @@ function SettingsContent() {
               )}
 
               {section === "security" && (
-                <Section title={t("Security dashboard")} subtitle={t("Your account passport.")}>
-                  <SecurityScore security={s.security} />
-                  <Setting label={t("Two-factor authentication")} sub={t("App + backup codes")}>
-                    <Switch
-                      checked={s.security.twoFactor}
-                      onCheckedChange={(v) => s.toggleSecurity("twoFactor", v)}
-                    />
-                  </Setting>
-                  <Setting label={t("Biometric unlock")} sub={t("Use Face ID or Windows Hello")}>
-                    <Switch
-                      checked={s.security.biometric}
-                      onCheckedChange={(v) => s.toggleSecurity("biometric", v)}
-                    />
-                  </Setting>
-                  <Setting label={t("Login alerts")} sub={t("Email me when something signs in")}>
+                <Section title={t("Security dashboard")} subtitle={t("Sign-in and vault protection")}>
+                  <AuthenticatorStatus />
+                  <Setting label={t("Login alerts")} sub={t("Show an in-app alert on a new device")}>
                     <Switch
                       checked={s.security.loginAlerts}
                       onCheckedChange={(v) => s.toggleSecurity("loginAlerts", v)}
@@ -602,43 +591,28 @@ function SettingsContent() {
   );
 }
 
-/* ───────────── Security score (derived from toggles) ───────────── */
-function SecurityScore({
-  security
-}: {
-  security: { twoFactor: boolean; biometric: boolean; loginAlerts: boolean; autoLockVault: boolean };
-}) {
+function AuthenticatorStatus() {
   const t = useT();
-  const on = Object.values(security).filter(Boolean).length;
-  const total = 4;
-  const grade = on === 4 ? "A+" : on === 3 ? "A" : on === 2 ? "B" : on === 1 ? "C" : "D";
-  const secure = on >= 3;
+  const [status, setStatus] = React.useState("Checking…");
+
+  React.useEffect(() => {
+    let active = true;
+    async function check() {
+      try {
+        const { data, error } = await createClient().auth.mfa.listFactors();
+        if (active) setStatus(error ? "Unavailable" : data.totp.length ? "Enabled" : "Not set up");
+      } catch {
+        if (active) setStatus("Unavailable");
+      }
+    }
+    void check();
+    return () => { active = false; };
+  }, []);
+
   return (
-    <div className="glass rounded-2xl p-5 mb-3">
-      <div className="flex items-center gap-3">
-        <div
-          className={cn(
-            "size-12 rounded-2xl grid place-items-center text-white",
-            secure
-              ? "bg-gradient-to-br from-emerald-400 to-cyan-400 shadow-glow-cyan"
-              : "bg-gradient-to-br from-amber-400 to-rose-500"
-          )}
-        >
-          <Shield />
-        </div>
-        <div>
-          <p className="text-sm font-semibold">
-            {secure ? t("Account secure") : t("Review your security")}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {on} / {total} {t("protections enabled")}
-          </p>
-        </div>
-        <Badge variant={secure ? "success" : "warning"} className="ml-auto">
-          <CheckCircle2 className="size-3" /> {grade}
-        </Badge>
-      </div>
-    </div>
+    <Setting label={t("Two-factor authentication")} sub={t("Authenticator app")}>
+      <span role="status" className="text-sm text-muted-foreground">{t(status)}</span>
+    </Setting>
   );
 }
 

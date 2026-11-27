@@ -508,12 +508,12 @@ export function ChatHeader({
                     new Date().toLocaleString()
                   )} · ${list.length} messages</div>
                   <table><thead><tr><th class="t">Time</th><th class="a">From</th><th>Message</th></tr></thead><tbody>${rows}</tbody></table>
-                  <script>window.addEventListener('load',()=>setTimeout(()=>window.print(),300));</script>
                 </body></html>`;
                 const w = window.open("", "_blank");
                 if (w) {
                   w.document.write(html);
                   w.document.close();
+                  window.setTimeout(() => { if (!w.closed) w.print(); }, 300);
                 }
               }}
             >

@@ -1,8 +1,16 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
+import { readBoundedJson } from "@/lib/read-bounded-json";
+import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 // TTS streams audio — keep the request open until the model finishes.
 export const maxDuration = 30;
+
+const voiceBody = z.object({
+  text: z.string().trim().min(1),
+  voiceId: z.string().regex(/^[a-zA-Z0-9]{1,64}$/).optional()
+});
 
 /**
  *  POST /api/ai/voice
@@ -17,31 +25,41 @@ export const maxDuration = 30;
  *  turbo model).
  */
 export async function POST(req: Request) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user || user.is_anonymous) {
+    return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+  }
+
   const apiKey = process.env.ELEVENLABS_API_KEY;
   if (!apiKey) {
     return NextResponse.json(
-      { error: "ELEVENLABS_API_KEY is not configured. Add it to .env.local." },
-      { status: 500 }
+      { error: "AI voice is unavailable" },
+      { status: 503 }
     );
   }
 
-  let body: { text?: string; voiceId?: string };
+  let input: unknown;
   try {
-    body = await req.json();
-  } catch {
+    input = await readBoundedJson(req, 32 * 1024);
+  } catch (error) {
+    if (error instanceof RangeError) {
+      return NextResponse.json({ error: "Request too large" }, { status: 413 });
+    }
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
-  const text = (body.text ?? "").trim();
-  if (!text) {
-    return NextResponse.json({ error: "text required" }, { status: 400 });
+  const parsed = voiceBody.safeParse(input);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid text or voice ID" }, { status: 400 });
   }
+  const { text } = parsed.data;
   // Cap to ~1 minute of speech to avoid blowing the user's TTS quota on a
   // runaway response. The model is instructed to keep replies brief but
   // belt-and-braces.
   const safeText = text.length > 1500 ? text.slice(0, 1500) + "…" : text;
 
   const voiceId =
-    body.voiceId ||
+    parsed.data.voiceId ||
     process.env.ELEVENLABS_VOICE_ID ||
     "21m00Tcm4TlvDq8ikWAM"; // "Rachel" — built-in default
   const modelId = process.env.ELEVENLABS_MODEL_ID || "eleven_turbo_v2_5";
@@ -50,6 +68,8 @@ export async function POST(req: Request) {
     `https://api.elevenlabs.io/v1/text-to-speech/${voiceId}/stream`,
     {
       method: "POST",
+      redirect: "error",
+      signal: req.signal,
       headers: {
         "xi-api-key": apiKey,
         "Content-Type": "application/json",
@@ -70,34 +90,12 @@ export async function POST(req: Request) {
         }
       })
     }
-  );
+  ).catch(() => null);
 
-  if (!upstream.ok || !upstream.body) {
-    const raw = await upstream.text().catch(() => "");
-    let detail = raw;
-    // Translate ElevenLabs' most common free-tier 402 into something
-    // actionable. The "library voice via API" rule trips up nearly every
-    // first-time setup — surface the fix inline so the user doesn't have
-    // to read the raw JSON.
-    try {
-      const parsed = JSON.parse(raw) as {
-        detail?: { code?: string; message?: string };
-      };
-      const code = parsed?.detail?.code ?? "";
-      const msg = parsed?.detail?.message ?? raw;
-      if (code === "paid_plan_required" || /library voice/i.test(msg)) {
-        detail =
-          `Voice "${voiceId}" is a library/cloned voice — ElevenLabs free tier blocks those via the API. ` +
-          `Switch ELEVENLABS_VOICE_ID in .env.local to a PREMADE voice. ` +
-          `Suggestions: 21m00Tcm4TlvDq8ikWAM (Rachel), EXAVITQu4vr4xnSDxMaL (Sarah), AZnzlk1XvdvUeBnXmlld (Domi), TxGEqnHWrfWFTfGW9XjX (Josh), pNInz6obpgDQGcFmaJgB (Adam).`;
-      } else if (msg) {
-        detail = msg;
-      }
-    } catch {
-      /* not JSON — keep raw text as-is */
-    }
+  if (!upstream?.ok || !upstream.body) {
+    await upstream?.body?.cancel().catch(() => undefined);
     return NextResponse.json(
-      { error: `ElevenLabs ${upstream.status}: ${detail}` },
+      { error: "AI voice could not generate audio. Please try again." },
       { status: 502 }
     );
   }
@@ -105,7 +103,7 @@ export async function POST(req: Request) {
   return new Response(upstream.body, {
     headers: {
       "Content-Type": "audio/mpeg",
-      "Cache-Control": "no-cache, no-transform",
+      "Cache-Control": "private, no-store, no-transform",
       "X-Accel-Buffering": "no"
     }
   });

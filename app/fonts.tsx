@@ -12,7 +12,7 @@ import {
 /**
  * User-selectable display fonts. Each is self-hosted by `next/font` and exposed
  * through a `--font-<id>` CSS variable. All variables are mounted on <html> (see
- * `fontVariables`); the active one is wired into `--font-sans` / `--font-display`
+ * `fontVariables`); the active one is wired into `--font-sans`
  * at runtime by SettingsEffects based on the "Font" appearance setting.
  *
  * Variable fonts (Arima, Doto, Lora) load their full weight axis. Static fonts
@@ -106,7 +106,7 @@ export const fontVariables = [
 
 export interface FontOption {
   /** Stable id; also the suffix of its CSS variable (`--font-<id>`), except
-   *  "default" which means "leave the app's base Inter alone". */
+   *  "default" which selects Inter. */
   id: string;
   label: string;
   /** Concrete family string for rendering each option in its own typeface. */
@@ -121,7 +121,7 @@ export const DEFAULT_FONT = "arima";
 // "default" is the special id that clears the override and falls back to Inter
 // (still selectable as "Inter"); "arima" carries the "(Default)" tag.
 export const FONT_OPTIONS: FontOption[] = [
-  { id: "default", label: "Inter", family: "var(--font-sans)" },
+  { id: "default", label: "Inter", family: "var(--font-inter)" },
   { id: "poppins", label: "Poppins", family: poppins.style.fontFamily },
   { id: "montserrat-alt", label: "Montserrat Alternates", family: montserratAlternates.style.fontFamily },
   { id: "lora", label: "Lora", family: lora.style.fontFamily },
