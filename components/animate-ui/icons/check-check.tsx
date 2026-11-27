@@ -1,5 +1,7 @@
 'use client';
 
+import { splitIconClassName, useIconContainerHover } from './use-icon-container-hover';
+
 import * as React from 'react';
 import { motion, type Variants } from 'motion/react';
 
@@ -98,7 +100,22 @@ function IconComponent({ size, ...props }: CheckCheckProps) {
 }
 
 function CheckCheck(props: CheckCheckProps) {
-  return <IconWrapper icon={IconComponent} {...props} animateOnHover={props.animateOnHover ?? 'default'} />;
+  const { ref, hovered } = useIconContainerHover<HTMLSpanElement>();
+  const classNames = typeof props.className === 'string'
+    ? splitIconClassName(props.className)
+    : { containerClassName: "contents", iconClassName: props.className };
+
+  return (
+    <span ref={ref} className={classNames.containerClassName}>
+      <IconWrapper
+        icon={IconComponent}
+        {...props}
+        size={props.size ?? 24}
+        className={classNames.iconClassName}
+        animate={props.animate ?? (hovered ? props.animateOnHover ?? 'default' : false)}
+      />
+    </span>
+  );
 }
 
 export {

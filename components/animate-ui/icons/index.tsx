@@ -4,6 +4,7 @@ import * as React from "react";
 import { AnimateIcon, useAnimateIconContext } from "@animate-ui/react/icons";
 import { motion, type Variants } from "motion/react";
 import type { LucideIcon } from "lucide-react";
+import { useIconContainerHover } from "./use-icon-container-hover";
 import {
   AlignCenter as AlignCenterSource,
   AlignLeft as AlignLeftSource,
@@ -61,7 +62,7 @@ import {
   Wrench as WrenchSource,
 } from "lucide-react";
 
-type FallbackProps = React.ComponentProps<LucideIcon> & {
+type FallbackProps = Omit<React.ComponentProps<LucideIcon>, "ref"> & {
   animateOnHover?: boolean | string;
 };
 
@@ -77,12 +78,17 @@ const fallbackVariants = {
 
 function FallbackMotion({
   icon: Icon,
+  ref,
   ...props
-}: Omit<FallbackProps, "animateOnHover"> & { icon: LucideIcon }) {
+}: Omit<FallbackProps, "animateOnHover"> & {
+  icon: LucideIcon;
+  ref: React.Ref<HTMLSpanElement>;
+}) {
   const { controls } = useAnimateIconContext();
 
   return (
     <motion.span
+      ref={ref}
       className="inline-flex items-center justify-center"
       variants={fallbackVariants}
       initial="initial"
@@ -98,9 +104,11 @@ function createAnimatedFallback(icon: LucideIcon) {
     animateOnHover = "default",
     ...props
   }: FallbackProps) {
+    const { ref, hovered } = useIconContainerHover<HTMLSpanElement>();
+
     return (
-      <AnimateIcon animateOnHover={animateOnHover}>
-        <FallbackMotion icon={icon} {...props} />
+      <AnimateIcon animate={hovered ? animateOnHover : false}>
+        <FallbackMotion icon={icon} ref={ref} {...props} />
       </AnimateIcon>
     );
   }
