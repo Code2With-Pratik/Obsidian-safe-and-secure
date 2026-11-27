@@ -313,7 +313,10 @@ function SettingsContent() {
                     <FontDropdown value={s.font} onChange={s.setFont} />
                   </Setting>
 
-                  <Setting label={t("Glass intensity")} sub={t("Backdrop blur in surfaces.")}>
+                  <Setting
+                    label={t("Glass intensity")}
+                    sub={t("0% is solid with no blur; 100% is fully transparent with maximum blur.")}
+                  >
                     <div className="flex items-center gap-3">
                       <Slider
                         value={[s.glass]}

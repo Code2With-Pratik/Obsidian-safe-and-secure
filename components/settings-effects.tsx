@@ -8,7 +8,7 @@ import { RTL_LANGS, useLanguage } from "@/lib/i18n";
 /**
  * Applies live appearance settings to the document:
  *  - accent  → rewrites the `--primary` / `--ring` HSL tokens app-wide
- *  - glass   → sets `--glass-scale` (consumed by the .glass* blur calc())
+ *  - glass   → sets app-wide blur and opacity variables for glass surfaces
  *  - reduce-motion → toggles a `.reduce-motion` class
  */
 export function SettingsEffects() {
@@ -50,11 +50,11 @@ export function SettingsEffects() {
     }
   }, [font]);
 
-  // Glass intensity → scale factor. 80 (the default) maps to 1.0; 0 removes
-  // the blur entirely, 100 pushes it a touch further.
+  // Zero is opaque with no blur; 100 is fully transparent with maximum blur.
   React.useEffect(() => {
-    const scale = glass / 80;
-    document.documentElement.style.setProperty("--glass-scale", String(scale));
+    const root = document.documentElement;
+    root.style.setProperty("--glass-blur-scale", String(glass / 80));
+    root.style.setProperty("--glass-opacity", String((100 - glass) / 100));
   }, [glass]);
 
   // Reduce motion → CSS class (kills CSS animations/transitions).
