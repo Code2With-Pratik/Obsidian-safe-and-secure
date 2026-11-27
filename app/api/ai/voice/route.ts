@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { readBoundedJson } from "@/lib/read-bounded-json";
+import { checkProviderQuota } from "@/lib/provider-quota";
 import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -53,6 +54,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Invalid text or voice ID" }, { status: 400 });
   }
   const { text } = parsed.data;
+  const limited = await checkProviderQuota(supabase, "ai-voice");
+  if (limited) return limited;
   // Cap to ~1 minute of speech to avoid blowing the user's TTS quota on a
   // runaway response. The model is instructed to keep replies brief but
   // belt-and-braces.

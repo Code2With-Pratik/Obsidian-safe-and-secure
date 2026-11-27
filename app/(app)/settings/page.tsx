@@ -27,7 +27,7 @@ import {
 } from "@/components/animate-ui/icons";
 import { useTheme } from "next-themes";
 import { Switch } from "@/components/ui/switch";
-import { Slider } from "@/components/ui/slider";
+import { GlassIntensitySetting } from "@/components/glass-intensity-setting";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -128,20 +128,21 @@ function SettingsContent() {
   React.useEffect(() => setMounted(true), []);
 
   const s = useSettingsStore();
+  const setDevices = s.setDevices;
 
   const refreshDevices = React.useCallback(async () => {
     try {
       const res = await fetch("/api/device-sessions", { cache: "no-store" });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        s.setDevices([]);
+        setDevices([]);
         return;
       }
-      s.setDevices((json.sessions ?? []) as Device[]);
+      setDevices((json.sessions ?? []) as Device[]);
     } catch {
-      s.setDevices([]);
+      setDevices([]);
     }
-  }, [s]);
+  }, [setDevices]);
 
   React.useEffect(() => {
     if (section !== "devices") return;
@@ -182,14 +183,14 @@ function SettingsContent() {
     // `rtl:flex-row-reverse` keeps the sections list on the physical left for
     // RTL languages (Arabic), matching the main nav sidebar; the detail pane
     // stays RTL so its content still reads right-to-left.
-    <div className="flex h-[calc(100dvh-4rem)] rtl:flex-row-reverse">
+    <div className="flex h-[calc(100dvh-4rem-var(--mobile-nav-clearance))] md:h-[calc(100dvh-4rem)] rtl:flex-row-reverse">
       <aside
         // LTR internals so the rail looks the same in every language
         // (icon-left, label, chevron pinned to the right via ml-auto).
         dir="ltr"
         className={cn(
-          "shrink-0 flex-col border-r border-border/40 bg-card/30 backdrop-blur-xl",
-          "md:flex md:w-64",
+          "glass-chrome shrink-0 flex-col border-y-0 border-s-0",
+          "md:flex md:w-48 lg:w-64",
           mobileDetail ? "hidden" : "flex w-full"
         )}
       >
@@ -245,13 +246,13 @@ function SettingsContent() {
         </ScrollArea>
       </aside>
 
-      <ScrollArea className={cn("flex-1", "md:block", mobileDetail ? "block" : "hidden")}>
-        <div className="max-w-3xl mx-auto px-4 md:px-8 py-8 md:py-12">
+      <ScrollArea className={cn("min-w-0 flex-1", "md:block", mobileDetail ? "block" : "hidden")}>
+        <div className="max-w-3xl mx-auto px-3 sm:px-6 lg:px-8 py-6 md:py-12">
           <button
             onClick={() => setMobileDetail(false)}
             className="md:hidden mb-5 inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition"
           >
-            <ChevronLeft className="size-4" />
+            <ChevronLeft className="size-4 rtl:rotate-180" />
             {t("All settings")}
           </button>
 
@@ -264,7 +265,7 @@ function SettingsContent() {
               {section === "appearance" && (
                 <Section title={t("Appearance")} subtitle={t("Make Obsidian feel like home.")}>
                   <Setting label={t("Theme")} sub={t("Light, dark, or follow system.")}>
-                    <div className="flex gap-1.5 p-1 rounded-xl glass-subtle">
+                    <div className="flex flex-wrap gap-1 p-1 rounded-xl glass-subtle">
                       {[
                         { id: "light", label: "Light", icon: <Sun className="size-3.5" /> },
                         { id: "dark", label: "Dark", icon: <Moon className="size-3.5" /> },
@@ -274,7 +275,7 @@ function SettingsContent() {
                           key={opt.id}
                           onClick={() => setTheme(opt.id)}
                           className={cn(
-                            "px-3 py-1.5 rounded-lg text-xs transition inline-flex items-center gap-1.5",
+                            "px-2.5 py-1.5 rounded-lg text-xs transition inline-flex items-center gap-1.5",
                             theme === opt.id
                               ? "bg-foreground text-background"
                               : "text-muted-foreground hover:text-foreground"
@@ -313,21 +314,7 @@ function SettingsContent() {
                     <FontDropdown value={s.font} onChange={s.setFont} />
                   </Setting>
 
-                  <Setting label={t("Glass intensity")} sub={t("Backdrop blur in surfaces.")}>
-                    <div className="flex items-center gap-3">
-                      <Slider
-                        value={[s.glass]}
-                        onValueChange={(v) => s.setGlass(v[0])}
-                        min={0}
-                        max={100}
-                        step={5}
-                        className="w-40"
-                      />
-                      <span className="text-xs text-muted-foreground tabular-nums w-8 text-right">
-                        {s.glass}%
-                      </span>
-                    </div>
-                  </Setting>
+                  <GlassIntensitySetting />
 
                   <Setting label={t("Reduce motion")} sub={t("Disable parallax and float animations.")}>
                     <Switch checked={s.reduceMotion} onCheckedChange={s.setReduceMotion} />
@@ -792,8 +779,8 @@ function Setting({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-3 p-4 rounded-xl glass-subtle">
-      <div className="flex-1 min-w-0">
+    <div className="flex flex-wrap items-center gap-3 p-3.5 sm:p-4 rounded-xl glass-subtle">
+      <div className="min-w-0 flex-[1_1_8rem]">
         <p className="text-sm font-medium">{label}</p>
         {sub && <p className="text-[11px] text-muted-foreground mt-0.5">{sub}</p>}
       </div>

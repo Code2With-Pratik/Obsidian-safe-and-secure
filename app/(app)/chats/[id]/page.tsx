@@ -23,19 +23,18 @@ export default function ChatRoom() {
     if (id) setActive(id);
   }, [id, setActive]);
 
-  // ... (keep the details panel effect)
-  // 1024px so the docked panel auto-opens on standard laptops, matching the
-  // breakpoint inside ChatDetailsPanel that decides docked vs overlay.
+  // Match the details panel's docking breakpoint so smaller layouts retain
+  // the full thread width until the user opens the details overlay.
   React.useEffect(() => {
     if (typeof window === "undefined") return;
-    if (window.matchMedia("(min-width: 1024px)").matches) setRight("details");
+    if (window.matchMedia("(min-width: 1280px)").matches) setRight("details");
     else setRight(null);
   }, [id, setRight]);
 
   if (!chat) {
     if (!hasInitialLoaded) {
       return (
-        <div className="flex h-[calc(100dvh-4rem)] items-center justify-center">
+        <div className="flex h-[calc(var(--app-viewport-height)-4rem)] items-center justify-center">
           <div className="flex flex-col items-center gap-2">
             <div className="size-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
             <p className="text-xs text-muted-foreground animate-pulse">Syncing conversation…</p>
@@ -47,8 +46,8 @@ export default function ChatRoom() {
   }
 
   return (
-    <div className="flex h-[calc(100dvh-4rem)]">
-      <aside className="hidden md:flex w-[380px] lg:w-[400px] shrink-0 flex-col border-r border-border/40 bg-card/30 backdrop-blur-xl">
+    <div className="flex min-w-0 h-[calc(var(--app-viewport-height)-4rem)]">
+      <aside className="glass-chrome hidden w-64 shrink-0 flex-col border-y-0 border-s-0 md:flex lg:w-80 2xl:w-[22rem]">
         <ChatList activeId={id} />
       </aside>
       <div className="flex-1 min-w-0">

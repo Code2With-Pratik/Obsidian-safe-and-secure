@@ -732,7 +732,7 @@ export function MessageInput({
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 8 }}
-            className="mb-2 flex items-stretch gap-2 rounded-2xl pl-1.5 pr-2 py-1.5 glass border border-border/60"
+            className="mb-2 flex items-stretch gap-2 rounded-2xl ps-1.5 pe-2 py-1.5 glass-subtle"
           >
             <span className="w-[3px] rounded-full bg-cyan-400 shrink-0" />
             <div className="min-w-0 flex-1">
@@ -784,7 +784,7 @@ export function MessageInput({
                   setShowAi(false);
                   ref.current?.focus();
                 }}
-                className="text-xs px-3 py-1.5 rounded-full glass glass-specular hover:bg-foreground/5 transition inline-flex items-center gap-1.5"
+                className="text-xs px-3 py-1.5 rounded-full glass-subtle hover:brightness-95 dark:hover:brightness-110 transition inline-flex items-center gap-1.5"
               >
                 <Sparkles className="size-3 text-violet-400" />
                 {s}
@@ -797,8 +797,7 @@ export function MessageInput({
       <motion.div
         layout
         className={cn(
-          "relative flex items-end gap-1 pl-1.5 pr-1 py-1 rounded-3xl",
-          "glass glass-specular border border-white/15 shadow-[0_8px_24px_-12px_rgba(0,0,0,0.4)]",
+          "glass-composer relative flex items-end gap-1 rounded-3xl ps-1.5 pe-1 py-1",
           focused && !isVoiceMode && "ring-2 ring-cyan-400/50",
           rec === "recording" && "ring-2 ring-rose-400/60",
           rec === "preview" && "ring-2 ring-cyan-400/60"
@@ -937,7 +936,7 @@ export function MessageInput({
                 }}
                 rows={1}
                 placeholder=" "
-                className="peer block w-full bg-transparent text-[15px] outline-none resize-none min-h-10 py-2.5 max-h-40 leading-snug break-words overflow-y-auto no-scrollbar"
+                className="peer block w-full bg-transparent text-base sm:text-[15px] outline-none resize-none min-h-10 py-2.5 max-h-40 leading-snug break-words overflow-y-auto no-scrollbar"
               />
               {!hasText && (
                 <div className="pointer-events-none absolute inset-y-0 left-0 right-2 flex items-center text-[15px] leading-snug text-muted-foreground/60">

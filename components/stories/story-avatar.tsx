@@ -19,7 +19,8 @@ export function StoryAvatar({
   name,
   size = 40,
   onClick,
-  className
+  className,
+  decorative = false
 }: {
   userId: string;
   src?: string;
@@ -28,6 +29,8 @@ export function StoryAvatar({
   /** Fallback click when the user has NO story (e.g. open chat / profile). */
   onClick?: () => void;
   className?: string;
+  /** Use when a surrounding button already handles the avatar action. */
+  decorative?: boolean;
 }) {
   const entry = useStoriesStore((s) => s.byUser[userId]);
   const openPrompt = useStoriesStore((s) => s.openPrompt);
@@ -44,7 +47,7 @@ export function StoryAvatar({
     }
   };
 
-  const interactive = has || !!onClick;
+  const interactive = !decorative && (has || !!onClick);
   const RING = 3.5; // gradient thickness
   const GAP = 2.5; // gap between the ring and the photo
 
@@ -53,6 +56,7 @@ export function StoryAvatar({
   return (
     <span
       role={interactive ? "button" : undefined}
+      aria-hidden={decorative || undefined}
       tabIndex={interactive ? 0 : undefined}
       onClick={interactive ? handle : undefined}
       onKeyDown={

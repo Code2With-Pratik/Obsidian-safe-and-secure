@@ -4,6 +4,7 @@ import { z } from "zod";
 import { AI_TOOL_DEFINITIONS } from "@/features/ai/tools/definitions";
 import { buildSystemPrompt } from "@/features/ai/system-prompt";
 import { readBoundedJson } from "@/lib/read-bounded-json";
+import { checkProviderQuota } from "@/lib/provider-quota";
 import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -112,7 +113,9 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Invalid chat messages or context" }, { status: 400 });
   }
 
-  const client = new OpenAI({ apiKey: llm.apiKey, baseURL: llm.baseURL, maxRetries: 0 });
+  const limited = await checkProviderQuota(supabase, "ai-chat");
+  if (limited) return limited;
+  const client = new OpenAI({ apiKey: llm.apiKey, baseURL: llm.baseURL, maxRetries: 0, timeout: 45_000 });
 
   const { messages: history, context } = parsed.data;
   const systemPrompt = buildSystemPrompt({

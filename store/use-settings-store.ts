@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { DEFAULT_GLASS_INTENSITY, normalizeGlassIntensity } from "@/lib/glass";
 import {
   isCurrentPrivacyRequest,
   rollbackPrivacyValue
@@ -213,7 +214,7 @@ export const useSettingsStore = create<SettingsState>()(
     (set) => ({
       accent: "violet",
       font: "arima",
-      glass: 80,
+      glass: DEFAULT_GLASS_INTENSITY,
       reduceMotion: false,
 
       notifications: {
@@ -249,7 +250,7 @@ export const useSettingsStore = create<SettingsState>()(
 
       setAccent: (id) => set({ accent: id }),
       setFont: (id) => set({ font: id }),
-      setGlass: (v) => set({ glass: Math.max(0, Math.min(100, v)) }),
+      setGlass: (value) => set({ glass: normalizeGlassIntensity(value) }),
       setReduceMotion: (v) => set({ reduceMotion: v }),
       toggleNotification: (key, v) =>
         set((s) => ({ notifications: { ...s.notifications, [key]: v } })),
@@ -410,6 +411,7 @@ export const useSettingsStore = create<SettingsState>()(
         return {
           ...current,
           ...saved,
+          glass: normalizeGlassIntensity(saved.glass),
           language: normalizeLanguageCode(saved.language) ?? current.language
         };
       },

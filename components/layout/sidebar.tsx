@@ -106,11 +106,7 @@ export function Sidebar() {
         animate={{ width: expanded ? EXPANDED : COLLAPSED }}
         transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
         className={cn(
-          "absolute top-0 left-0 h-dvh z-40 flex flex-col border-r border-border/40 overflow-hidden will-change-[width] transition-shadow duration-300",
-          // Lighter backdrop blur (xl, not 2xl) — a 40px blur is re-sampled
-          // every frame while the width animates, which is the main source of
-          // the stutter. xl keeps the glass look at a fraction of the cost.
-          "bg-card/80 backdrop-blur-xl backdrop-saturate-150 glass-specular",
+          "absolute top-0 left-0 h-dvh z-40 flex flex-col border-y-0 border-l-0 overflow-hidden will-change-[width] transition-shadow duration-300 glass-chrome",
           expanded && "shadow-floating"
         )}
       >

@@ -23,6 +23,29 @@ const FOCUSED_PATTERNS = [
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? "";
   const focused = FOCUSED_PATTERNS.some((re) => re.test(pathname));
+  const shellRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    const shell = shellRef.current;
+    const viewport = window.visualViewport;
+    if (!focused || !shell || !viewport) return;
+
+    const updateHeight = () => {
+      // Some mobile browsers shrink the visual viewport on keyboard input
+      // while leaving the CSS viewport unchanged. Keep pinch zoom independent.
+      if (viewport.scale === 1 && viewport.height < window.innerHeight - 60) {
+        shell.style.setProperty("--app-viewport-height", `${Math.round(viewport.height)}px`);
+      } else {
+        shell.style.removeProperty("--app-viewport-height");
+      }
+    };
+    updateHeight();
+    viewport.addEventListener("resize", updateHeight);
+    return () => {
+      viewport.removeEventListener("resize", updateHeight);
+      shell.style.removeProperty("--app-viewport-height");
+    };
+  }, [focused]);
 
   return (
     // CallSessionProvider hoists the LiveKitRoom up here so navigating away
@@ -39,11 +62,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {/* `rtl:flex-row-reverse` keeps the nav sidebar on the physical left
             even for RTL languages (Arabic). Without it, the document's
             dir="rtl" flips the flex order and the sidebar jumps to the right. */}
-        <div className="relative flex min-h-dvh rtl:flex-row-reverse">
+        <div ref={shellRef} className="relative flex min-h-dvh rtl:flex-row-reverse">
           <Sidebar />
           <div className="flex flex-col flex-1 min-w-0">
             <Topbar />
-            <main className={cn("flex-1 min-h-0", !focused && "pb-[72px] md:pb-0")}>
+            <main className={cn("flex-1 min-h-0 min-w-0", !focused && "pb-[var(--mobile-nav-clearance)] md:pb-0")}>
               {children}
             </main>
           </div>

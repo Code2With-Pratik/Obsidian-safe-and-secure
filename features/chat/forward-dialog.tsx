@@ -22,12 +22,14 @@ import { useChatStore } from "@/store/use-chat-store";
 export function ForwardDialog({
   open,
   onClose,
-  messageIds
+  messageIds,
+  onForwarded
 }: {
   open: boolean;
   onClose: () => void;
   /** Source message ids to forward. */
   messageIds: string[];
+  onForwarded?: () => void;
 }) {
   const t = useT();
   const chats = useChatStore((s) => s.chats);
@@ -35,11 +37,13 @@ export function ForwardDialog({
   const [picked, setPicked] = React.useState<Set<string>>(new Set());
   const [q, setQ] = React.useState("");
   const [sending, setSending] = React.useState(false);
+  const [failed, setFailed] = React.useState(false);
 
   React.useEffect(() => {
     if (!open) {
       setPicked(new Set());
       setQ("");
+      setFailed(false);
     }
   }, [open]);
 
@@ -60,18 +64,26 @@ export function ForwardDialog({
   const submit = async () => {
     if (picked.size === 0 || messageIds.length === 0 || sending) return;
     setSending(true);
+    setFailed(false);
     try {
-      await forward(messageIds, Array.from(picked));
+      const forwarded = await forward(messageIds, Array.from(picked));
+      if (!forwarded) {
+        setFailed(true);
+        return;
+      }
+      onForwarded?.();
+      onClose();
+    } catch {
+      setFailed(true);
     } finally {
       setSending(false);
-      onClose();
     }
   };
 
   return (
-    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+    <Dialog open={open} onOpenChange={(v) => !v && !sending && onClose()}>
       <DialogContent className="sm:max-w-md">
-        <DialogHeader>
+        <DialogHeader className="pe-0">
           <div className="mx-auto mb-1 size-12 rounded-2xl bg-cyan-500/15 text-cyan-400 grid place-items-center">
             <ForwardIcon className="size-5" />
           </div>
@@ -84,12 +96,13 @@ export function ForwardDialog({
         </DialogHeader>
 
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+          <Search aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder={t("Search chats")}
-            className="w-full rounded-full glass border border-border/60 bg-transparent pl-9 pr-4 h-10 text-sm outline-none placeholder:text-muted-foreground/70"
+            aria-label={t("Search chats")}
+            className="glass-subtle h-11 w-full rounded-xl ps-9 pe-4 text-base outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
           />
         </div>
 
@@ -106,7 +119,9 @@ export function ForwardDialog({
                 key={c.id}
                 type="button"
                 onClick={() => toggle(c.id)}
-                className="w-full flex items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-foreground/5"
+                aria-pressed={on}
+                disabled={sending}
+                className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-start hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
                 <Avatar className="size-9 shrink-0">
                   <AvatarImage src={c.avatar} alt={c.name} />
@@ -133,11 +148,16 @@ export function ForwardDialog({
           })}
         </div>
 
-        <div className="flex justify-end gap-2 mt-2">
-          <Button variant="ghost" onClick={onClose}>
+        {failed && (
+          <p role="alert" className="text-sm text-rose-700 dark:text-rose-400">
+            {t("Unable to forward messages.")}
+          </p>
+        )}
+        <div className="mt-2 flex flex-wrap justify-end gap-2">
+          <Button variant="ghost" className="min-h-11" disabled={sending} onClick={onClose}>
             {t("Cancel")}
           </Button>
-          <Button variant="gradient" disabled={picked.size === 0 || sending} onClick={submit}>
+          <Button className="min-h-11" disabled={picked.size === 0 || sending} onClick={() => void submit()}>
             {sending
               ? t("Sending…")
               : `${t("Forward")}${picked.size > 0 ? ` · ${picked.size}` : ""}`}

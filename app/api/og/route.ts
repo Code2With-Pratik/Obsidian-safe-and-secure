@@ -7,8 +7,11 @@
  * CORS issues. Tiny regex-based parser — no HTML parser dependency.
  */
 import { NextResponse } from "next/server";
+import { getPublicHttp } from "@/lib/public-http";
+import { createClient } from "@/lib/supabase/server";
+import { checkProviderQuota } from "@/lib/provider-quota";
 
-export const runtime = "edge";
+export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 interface OgPayload {
@@ -58,145 +61,59 @@ function decodeEntities(s: string): string {
     .replace(/&amp;/g, "&");
 }
 
-function absolutize(maybeRelative: string, base: string): string {
+function absolutize(maybeRelative: string, base: string): string | undefined {
   try {
-    return new URL(maybeRelative, base).toString();
+    const result = new URL(maybeRelative, base);
+    return ["https:", "http:"].includes(result.protocol) ? result.toString() : undefined;
   } catch {
-    return maybeRelative;
+    return undefined;
   }
-}
-
-function isBlockedHost(hostname: string): boolean {
-  const h = hostname.trim().toLowerCase();
-
-  // Common local hostnames
-  if (h === "localhost" || h.endsWith(".localhost")) return true;
-  if (h.endsWith(".local") || h.endsWith(".internal")) return true;
-
-  // Bracketed IPv6 literals from URL.hostname, e.g. [::1]
-  if (h.startsWith("[") && h.endsWith("]")) {
-    const v6 = h.slice(1, -1);
-    if (v6 === "::1" || v6 === "::") return true; // loopback/unspecified
-    if (v6.toLowerCase().startsWith("fe80:")) return true; // link-local
-    const lower = v6.toLowerCase();
-    if (lower.startsWith("fc") || lower.startsWith("fd")) return true; // ULA
-    return false;
-  }
-
-  // IPv4 literals
-  const m = h.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-  if (m) {
-    const octets = m.slice(1).map((x) => Number(x));
-    if (octets.some((n) => Number.isNaN(n) || n < 0 || n > 255)) return true;
-    const [a, b] = octets;
-    if (a === 10) return true;
-    if (a === 127) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 0) return true;
-  }
-
-  return false;
-}
-
-function assertSafeFetchUrl(urlObj: URL): string | null {
-  if (urlObj.protocol !== "http:" && urlObj.protocol !== "https:") {
-    return "unsupported protocol";
-  }
-  if (isBlockedHost(urlObj.hostname)) {
-    return "blocked host";
-  }
-  if (urlObj.port && urlObj.port !== "80" && urlObj.port !== "443") {
-    return "blocked port";
-  }
-  return null;
 }
 
 export async function GET(req: Request) {
-  const incoming = new URL(req.url);
-  const target = incoming.searchParams.get("url");
-  if (!target) {
-    return NextResponse.json({ error: "missing url" }, { status: 400 });
+  const target = new URL(req.url).searchParams.get("url");
+  if (!target || target.length > 2048 || !URL.canParse(target)) {
+    return NextResponse.json({ error: "Invalid URL" }, { status: 400 });
   }
-  let urlObj: URL;
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user || user.is_anonymous) {
+    return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
+  const limited = await checkProviderQuota(supabase, "link-preview");
+  if (limited) return limited;
+
+  const urlObj = new URL(target);
+  const signal = AbortSignal.any([req.signal, AbortSignal.timeout(8000)]);
   try {
-    urlObj = new URL(target);
-  } catch {
-    return NextResponse.json({ error: "invalid url" }, { status: 400 });
-  }
-  if (urlObj.protocol !== "http:" && urlObj.protocol !== "https:") {
-    return NextResponse.json({ error: "unsupported protocol" }, { status: 400 });
-  }
-  if (isBlockedHost(urlObj.hostname)) {
-    return NextResponse.json({ error: "blocked host" }, { status: 400 });
-  }
-
-  try {
-    let currentUrl = new URL(urlObj.toString());
-    let res: Response | null = null;
-
-    for (let i = 0; i < 5; i++) {
-      const safetyError = assertSafeFetchUrl(currentUrl);
-      if (safetyError) {
-        return NextResponse.json({ error: safetyError }, { status: 400 });
-      }
-
-      res = await fetch(currentUrl.toString(), {
-        headers: {
-          // Some sites (incl. Vercel previews behind a CDN) only return OG
-          // tags to real-browser UAs. Match what a real Chrome would send.
-          "User-Agent":
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-          Accept:
-            "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
-          "Accept-Language": "en-US,en;q=0.9"
-        },
-        redirect: "manual",
-        signal: AbortSignal.timeout(8000)
-      });
-
-      if (res.status >= 300 && res.status < 400) {
-        const location = res.headers.get("location");
-        if (!location) {
-          return NextResponse.json({ error: "fetch failed", status: res.status }, { status: 502 });
-        }
-        currentUrl = new URL(location, currentUrl);
+    let currentUrl = urlObj;
+    let html: string | undefined;
+    for (let hop = 0; hop < 5; hop++) {
+      const response = await getPublicHttp(currentUrl, signal);
+      const status = response.statusCode ?? 502;
+      if (status >= 300 && status < 400 && response.headers.location) {
+        response.destroy();
+        currentUrl = new URL(response.headers.location, currentUrl);
         continue;
       }
-
-      break;
-    }
-
-    if (!res) {
-      return NextResponse.json({ error: "fetch failed" }, { status: 502 });
-    }
-
-    if (!res.ok) {
-      return NextResponse.json(
-        { error: "fetch failed", status: res.status },
-        { status: 502 }
-      );
-    }
-
-    // Read up to 512KB — enough for any reasonable <head> with OG metadata
-    // (don't bail at </head> since some Next.js / SPA setups inject OG in <body>).
-    const reader = res.body?.getReader();
-    let html = "";
-    if (reader) {
+      const contentType = response.headers["content-type"]?.split(";")[0].trim();
+      if (status !== 200 || !["text/html", "application/xhtml+xml"].includes(contentType ?? "")) {
+        response.destroy();
+        break;
+      }
       const decoder = new TextDecoder();
-      let bytes = 0;
-      while (bytes < 512 * 1024) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        bytes += value.byteLength;
-        html += decoder.decode(value, { stream: true });
+      let remaining = 512 * 1024;
+      html = "";
+      for await (const value of response) {
+        const chunk = Buffer.from(value);
+        html += decoder.decode(chunk.subarray(0, remaining), { stream: true });
+        remaining -= chunk.length;
+        if (remaining <= 0) break;
       }
       html += decoder.decode();
-      reader.cancel().catch(() => {});
-    } else {
-      html = await res.text();
+      break;
     }
+    if (html === undefined) return NextResponse.json({ error: "Preview unavailable" }, { status: 502 });
 
     const meta = parseMetaTags(html);
 
@@ -217,7 +134,7 @@ export async function GET(req: Request) {
       meta.get("twitter:image") ??
       meta.get("twitter:image:src");
 
-    const image = rawImage ? absolutize(rawImage, urlObj.toString()) : undefined;
+    const image = rawImage ? absolutize(rawImage, currentUrl.toString()) : undefined;
 
     const siteName =
       meta.get("og:site_name") ??
@@ -234,10 +151,7 @@ export async function GET(req: Request) {
     };
 
     return NextResponse.json(payload, {
-      // cache hard at the edge — the same URL gives the same card for hours
-      headers: {
-        "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400"
-      }
+      headers: { "Cache-Control": "private, max-age=900" }
     });
   } catch {
     return NextResponse.json({ error: "fetch failed" }, { status: 502 });

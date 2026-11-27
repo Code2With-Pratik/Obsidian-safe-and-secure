@@ -1,11 +1,8 @@
 "use client";
 
-import * as React from "react";
-import { motion } from "framer-motion";
 import { Search, Bell, Sun, Moon, Sparkles, Command } from "@/components/animate-ui/icons";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipTrigger, TooltipContent } from "@/components/ui/tooltip";
 import { useUIStore } from "@/store/use-ui-store";
@@ -27,44 +24,48 @@ export function Topbar() {
   );
 
   return (
-    <header className="relative z-30 flex h-16 items-center gap-3 px-4 md:px-6 border-b border-border/40 backdrop-blur-2xl backdrop-saturate-150 bg-background/50 glass-specular">
-      <div className="hidden md:flex flex-1 max-w-xl relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+    <header className="glass-chrome relative z-30 flex h-16 shrink-0 items-center gap-2 border-x-0 border-t-0 px-2.5 sm:px-4 md:gap-3 md:px-6">
+      <div className="relative hidden min-w-0 max-w-xl flex-1 md:flex">
+        <Search aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <button
           onClick={() => setCommand(true)}
-          className="w-full h-10 pl-9 pr-24 rounded-xl text-left text-sm text-muted-foreground border border-foreground/60 bg-background/40 hover:bg-background/60 transition"
+          className="h-10 w-full truncate rounded-xl border border-foreground/25 bg-background/40 ps-9 pe-20 text-start text-sm text-muted-foreground transition-colors hover:bg-background/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {t("Search anything…")}
         </button>
-        <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1 text-[10px] text-muted-foreground">
-          <kbd className="px-1.5 py-0.5 rounded glass border border-border/60">
+        <div aria-hidden="true" className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2 flex items-center gap-1 text-[10px] text-muted-foreground">
+          <kbd className="px-1.5 py-0.5 rounded glass-subtle">
             <Command className="inline size-3" />
           </kbd>
-          <kbd className="px-1.5 py-0.5 rounded glass border border-border/60">K</kbd>
+          <kbd className="px-1.5 py-0.5 rounded glass-subtle">K</kbd>
         </div>
       </div>
 
-      <div className="md:hidden flex flex-1 items-center gap-2">
+      <div className="md:hidden flex min-w-0 flex-1 items-center gap-2">
         <NovaMascot size={32} className="shrink-0" />
-        <span className="font-display text-xl font-semibold tracking-tight">Obsidian</span>
+        <span className="truncate font-display text-xl font-semibold tracking-tight">Obsidian</span>
       </div>
 
-      <div className="ml-auto flex items-center gap-1.5">
+      <div className="ms-auto flex shrink-0 items-center gap-0.5 sm:gap-1.5">
+        <Button
+          variant="ghost"
+          size="icon-touch"
+          onClick={() => setCommand(true)}
+          className="md:hidden"
+          aria-label={t("Search anything…")}
+        >
+          <Search />
+        </Button>
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
               variant="ghost"
-              size="icon"
+              size="icon-touch"
               onClick={toggleAi}
-              className="relative"
+              className="text-readable-accent"
               aria-label={t("Open Obsidian AI")}
             >
-              <motion.span
-                className="absolute inset-0 rounded-xl bg-gradient-to-tr from-violet-500/30 to-cyan-400/30 blur-md"
-                animate={{ opacity: [0.3, 0.7, 0.3] }}
-                transition={{ duration: 3, repeat: Infinity }}
-              />
-              <Sparkles className="relative" />
+              <Sparkles />
             </Button>
           </TooltipTrigger>
           <TooltipContent>Obsidian AI · ⌘J</TooltipContent>
@@ -73,7 +74,7 @@ export function Topbar() {
         <NotificationCenter>
           <Button
             variant="ghost"
-            size="icon"
+            size="icon-touch"
             className="relative"
             aria-label={
               unreadCount > 0
@@ -85,7 +86,7 @@ export function Topbar() {
             {unreadCount > 0 && (
               <Badge
                 variant="danger"
-                className="absolute -top-0.5 -right-0.5 !px-1.5 !py-0 !text-[9px]"
+                className="absolute -top-0.5 -end-0.5 !px-1.5 !py-0 !text-[9px]"
               >
                 {unreadCount}+
               </Badge>
@@ -97,7 +98,7 @@ export function Topbar() {
           <TooltipTrigger asChild>
             <Button
               variant="ghost"
-              size="icon"
+              size="icon-touch"
               onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
               aria-label={t("Toggle color theme")}
             >
@@ -105,7 +106,7 @@ export function Topbar() {
               <Moon className="absolute rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Theme</TooltipContent>
+          <TooltipContent>{t("Theme")}</TooltipContent>
         </Tooltip>
       </div>
     </header>

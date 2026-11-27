@@ -243,45 +243,33 @@ export function EditProfileDialog({ open, onOpenChange }: Props) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      {/* Fixed dialog size: header + footer pinned, step content fills the
-          middle and scrolls internally so the popup never resizes between
-          steps regardless of which fields are shown. The
-          `w-[calc(100vw_-_2rem)]` keeps a 16px gutter on small viewports so
-          the dialog never clips against the screen edge.
-          `overflow-visible` lets the NovaMascot peek above the top edge. */}
-      {/* Transparent themed bg over the glass blur: `bg-background/50` resolves
-          to white/50 in light theme and dark/50 in dark theme via the
-          `--background` token. `!` forces it over `.glass`'s own bg. */}
-      <DialogContent className="w-[calc(100vw_-_2rem)] max-w-xl p-0 overflow-visible !bg-background/50">
+      <DialogContent className="w-[calc(100%-1.5rem)] max-w-xl overflow-visible p-0">
         {/* Mascot perched half-in, half-out at the top centre. The positioning
             math lives on the wrapper, not the mascot itself: framer-motion
             writes inline `transform` on NovaMascot for its idle animations,
             which would otherwise clobber Tailwind's `-translate-*` classes. */}
         <div
-          className="absolute left-1/2 top-0 -translate-x-1/2 -translate-y-1/2 z-10 drop-shadow-xl pointer-events-none"
+          className="pointer-events-none absolute left-1/2 top-0 z-10 hidden -translate-x-1/2 -translate-y-1/2 drop-shadow-xl sm:block"
           aria-hidden
         >
           <NovaMascot size={84} />
         </div>
-        <div className="relative flex flex-col h-[75vh] max-h-[660px] overflow-hidden rounded-2xl">
-          {/* `pt-10` pulls the title up tight under the mascot's halo — the
-              face sits well above this line so only the soft bottom edge of
-              the mascot's glow overlaps the title area. */}
-          <div className="px-6 pt-10 pb-2 shrink-0">
-            <DialogHeader>
+        <div className="relative flex h-[min(82dvh,660px)] min-w-0 flex-col overflow-hidden rounded-2xl">
+          <div className="shrink-0 px-4 pb-2 pt-4 sm:px-6 sm:pt-10">
+            <DialogHeader className="pe-0">
               <div className="flex items-center gap-2">
                 {step > 1 && (
                   <button
                     type="button"
                     onClick={goBack}
                     aria-label={t("Back")}
-                    className="size-8 -ml-1 shrink-0 rounded-full grid place-items-center text-muted-foreground hover:text-foreground hover:bg-foreground/[0.06] transition"
+                    className="grid size-11 shrink-0 place-items-center rounded-xl text-muted-foreground transition-colors hover:bg-foreground/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <ChevronLeft className="size-5" />
+                    <ChevronLeft className="size-5 rtl:rotate-180" />
                   </button>
                 )}
-                <div className="flex-1 text-left">
-                  <DialogTitle className="text-2xl font-display">{t("Edit profile")}</DialogTitle>
+                <div className="min-w-0 flex-1 pe-9 text-start">
+                  <DialogTitle className="font-display text-xl sm:text-2xl">{t("Edit profile")}</DialogTitle>
                   <DialogDescription className="text-sm text-foreground/70">
                     {t(STEP_SUBTITLES[step])}
                   </DialogDescription>
@@ -367,7 +355,7 @@ export function EditProfileDialog({ open, onOpenChange }: Props) {
                 animate="center"
                 exit="exit"
                 transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                className="pb-20"
+                className="pb-4"
               >
                 {step === 1 && (
                   <Step1Banner
@@ -424,22 +412,18 @@ export function EditProfileDialog({ open, onOpenChange }: Props) {
             </AnimatePresence>
           </div>
 
-          {/* Buttons float absolutely at bottom-right so the step content
-              (and the avatar) can fill the dialog all the way down without
-              being clipped by a separate footer bg layer. The content above
-              gets `pb-20` so its last item never sits under the buttons. */}
-          <div className="absolute bottom-4 right-4 z-20 flex items-center gap-2">
-            <Button variant="glass" onClick={() => onOpenChange(false)} disabled={submitting}>
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t p-3 sm:px-5">
+            <Button variant="glass" className="min-h-11" onClick={() => onOpenChange(false)} disabled={submitting}>
               {t("Cancel")}
             </Button>
             {step < TOTAL_STEPS ? (
-              <Button variant="gradient" onClick={goNext}>
+              <Button className="min-h-11" onClick={goNext}>
                 {t("Next")}
-                <ChevronRight />
+                <ChevronRight className="rtl:rotate-180" />
               </Button>
             ) : (
-              <Button variant="gradient" onClick={handleSave} disabled={submitting}>
-                {submitting ? <Loader2 className="animate-spin mr-2" /> : null}
+              <Button className="min-h-11" onClick={handleSave} disabled={submitting}>
+                {submitting ? <Loader2 className="animate-spin" /> : null}
                 {t("Save changes")}
               </Button>
             )}

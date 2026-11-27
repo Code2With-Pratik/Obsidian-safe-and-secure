@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+
 const production = process.env.NODE_ENV === "production";
 const policy = [
   ...(production ? [] : ["script-src 'self' 'unsafe-inline' 'unsafe-eval'"]),
@@ -12,6 +14,7 @@ const policy = [
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  turbopack: { root: fileURLToPath(new URL(".", import.meta.url)) },
   output: "standalone",
   async headers() {
     return [{

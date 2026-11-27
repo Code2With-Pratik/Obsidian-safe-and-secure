@@ -1,5 +1,7 @@
 "use client";
 
+import { CHAT_MEDIA_BUCKET, MAX_CHAT_MEDIA_BYTES, chatMediaUrl, resolveChatMediaUrl } from "@/lib/chat-media";
+
 import { create } from "zustand";
 import { createClient } from "@/lib/supabase/client";
 import type { RealtimeChannel, RealtimePostgresChangesPayload } from "@supabase/supabase-js";
@@ -108,7 +110,7 @@ interface StoriesState {
   /** Pull every non-expired story + my views + my likes from Supabase. */
   fetchStories: () => Promise<void>;
   /** Compose + persist a story slide. Uploads the image data URL (if any) to
-   *  the chat-attachments bucket so peers can fetch it. Returns the new
+   *  the private attachment bucket so peers can fetch it. Returns the new
    *  story's database id on success. */
   addStory: (
     slide: Omit<StorySlide, "id" | "postedAt"> & { postedAt?: number }
@@ -156,30 +158,33 @@ function rowToSlide(r: StoryRow): StorySlide {
   return {
     id: slideIdFor(r.id),
     kind: r.type === "text" ? "text" : "image",
-    src: r.type === "text" ? undefined : r.content_url ?? undefined,
+    src: r.type === "text" ? undefined : resolveChatMediaUrl(r.content_url ?? undefined),
     bg: r.bg_gradient ?? undefined,
     text: r.text_content ?? undefined,
     postedAt: new Date(r.created_at).getTime(),
-    music: meta.music,
-    overlays: meta.overlays
+    music: meta.music && { ...meta.music, cover: resolveChatMediaUrl(meta.music.cover) },
+    overlays: meta.overlays?.map((overlay) => ({ ...overlay, src: resolveChatMediaUrl(overlay.src) }))
   };
 }
 
-/** Try to upload a story image to chat-attachments and return its public URL.
- *  Falls back to the original data URL on failure so the author still sees
- *  their own slide locally even if the upload fails. */
+/** Store local story media and return a stable authenticated media reference. */
 async function uploadStoryImage(dataUrl: string): Promise<string | null> {
   try {
     const me = useAuthStore.getState().user;
     if (!me) return null;
-    if (!dataUrl.startsWith("data:")) return dataUrl;
+    if (!dataUrl.startsWith("data:") && !dataUrl.startsWith("blob:")) return dataUrl;
     const blob = await fetch(dataUrl).then((r) => r.blob());
-    const ext = blob.type.includes("png") ? "png" : blob.type.includes("jpeg") ? "jpg" : "png";
+    if (blob.size > MAX_CHAT_MEDIA_BYTES) return null;
+    const imageTypes: Record<string, string> = {
+      "image/png": "png", "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp", "image/avif": "avif"
+    };
+    const ext = imageTypes[blob.type];
+    if (!ext) return null;
     const path = `${me.id}/story-${Date.now()}-${Math.random().toString(36).slice(2, 9)}.${ext}`;
     const { data, error } = await supabase.storage
-      .from("chat-attachments")
+      .from(CHAT_MEDIA_BUCKET)
       .upload(path, blob, {
-        cacheControl: "3600",
+        cacheControl: "0",
         upsert: false,
         contentType: blob.type || `image/${ext}`
       });
@@ -187,10 +192,7 @@ async function uploadStoryImage(dataUrl: string): Promise<string | null> {
       console.error("[uploadStoryImage] failed", error);
       return null;
     }
-    const { data: pub } = supabase.storage
-      .from("chat-attachments")
-      .getPublicUrl(data.path);
-    return pub.publicUrl;
+    return chatMediaUrl(data.path);
   } catch (err) {
     console.error("[uploadStoryImage] exception", err);
     return null;
@@ -276,6 +278,7 @@ export const useStoriesStore = create<StoriesState>((set, get) => ({
     let contentUrl: string | null = null;
     if (slide.kind === "image" && slide.src) {
       contentUrl = await uploadStoryImage(slide.src);
+      if (!contentUrl) return null;
     }
     // Re-host every overlay whose src is a blob:/data: URL — those are only
     // valid in the sender's browser, so the recipient would see dead links

@@ -8,6 +8,7 @@ import { useAuthStore } from "./use-auth-store";
 import { useChatThemeStore } from "./use-chat-theme-store";
 import { useNotificationsStore } from "./use-notifications-store";
 import { useSettingsStore } from "./use-settings-store";
+import { CHAT_MEDIA_BUCKET, MAX_CHAT_MEDIA_BYTES, chatMediaUrl, resolveChatMediaUrl } from "@/lib/chat-media";
 import {
   applyReadVisibility,
   canDisclosePrivacy,
@@ -87,8 +88,16 @@ async function refreshMessageReactions(messageId: string, chatId: string, setSta
  *  fields (media / voice / poll / location / etc.) live inside the JSONB
  *  `payload` column and are spread back onto the message. */
 function rowToMessage(m: Record<string, unknown>): Message {
-  const payload = (m.payload as Record<string, unknown>) || {};
+  const payload: Partial<Message> = (m.payload as Partial<Message> | null) ?? {};
   return {
+    ...payload,
+    media: Array.isArray(payload.media)
+      ? payload.media.map((item) => ({ ...item, url: resolveChatMediaUrl(item.url) }))
+      : undefined,
+    voice: payload.voice && { ...payload.voice, url: resolveChatMediaUrl(payload.voice.url) },
+    audio: payload.audio && { ...payload.audio, url: resolveChatMediaUrl(payload.audio.url) },
+    file: payload.file && { ...payload.file, url: resolveChatMediaUrl(payload.file.url) },
+    storyReply: payload.storyReply && { ...payload.storyReply, src: resolveChatMediaUrl(payload.storyReply.src) },
     id: m.id as string,
     chatId: m.chat_id as string,
     authorId: m.author_id as string,
@@ -96,11 +105,11 @@ function rowToMessage(m: Record<string, unknown>): Message {
     content: (m.content as string) || "",
     createdAt: m.created_at as string,
     status: ((m.status as string) || "delivered") as Message["status"],
+    scheduleAt: (m.schedule_at as string | null) ?? undefined,
     pinned: (m.pinned as boolean) ?? undefined,
     edited: (m.edited as boolean) ?? undefined,
-    replyTo: (m.reply_to as string) ?? undefined,
-    ...payload
-  } as Message;
+    replyTo: (m.reply_to as string) ?? undefined
+  };
 }
 
 /* ----------------------------- store ----------------------------- */
@@ -126,7 +135,7 @@ interface ChatState {
    *  Populated by fetchChats and topped up by ensureProfile on cache miss. */
   profiles: Record<string, { id: string; name?: string; username?: string; avatar?: string }>;
   setReplyTarget: (chatId: string, messageId: string | null) => void;
-  forwardMessages: (sourceMessageIds: string[], targetChatIds: string[]) => Promise<void>;
+  forwardMessages: (sourceMessageIds: string[], targetChatIds: string[]) => Promise<boolean>;
   ensureProfile: (userId: string) => Promise<void>;
 
   presenceChannel: RealtimeChannel | null;
@@ -158,7 +167,7 @@ interface ChatState {
     chatId: string,
     payload: Partial<Message> & { kind: Message["kind"]; content?: string }
   ) => Promise<void>;
-  /** Upload a File to the chat-attachments bucket and return the public URL.
+  /** Upload a File to the chat-attachments bucket and return its media route.
    *  Returns null on failure (logged to the console). */
   uploadAttachment: (file: File) => Promise<string | null>;
 
@@ -763,7 +772,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       }>) || [];
       const mine = members.find((m) => m.user_id === me.id);
       let name = c.name as string | undefined;
-      let avatar = c.avatar as string | undefined;
+      let avatar = resolveChatMediaUrl(c.avatar as string | undefined);
       let lastSeenAt: string | undefined;
       if (c.type === "dm") {
         const other = members.find((m) => m.user_id !== me.id);
@@ -783,7 +792,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         type: c.type as Chat["type"],
         name: name || "Chat",
         avatar,
-        banner: c.banner as string | undefined,
+        banner: resolveChatMediaUrl(c.banner as string | undefined),
         description: c.description as string | undefined,
         memberIds: members.map((m) => m.user_id),
         membersCount: members.length,
@@ -952,7 +961,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
    *  each source's kind / content / payload under the current user. */
   forwardMessages: async (sourceMessageIds, targetChatIds) => {
     const me = useAuthStore.getState().user;
-    if (!me || sourceMessageIds.length === 0 || targetChatIds.length === 0) return;
+    if (!me || sourceMessageIds.length === 0 || targetChatIds.length === 0) return false;
     // Find each source in local state (it must be visible to be forwarded).
     const sources: Message[] = [];
     const state = get();
@@ -965,7 +974,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         }
       }
     }
-    if (sources.length === 0) return;
+    if (sources.length !== sourceMessageIds.length) return false;
     // Build the insert rows. Payload reuses the existing rich fields.
     const rows: Array<Record<string, unknown>> = [];
     for (const target of targetChatIds) {
@@ -997,13 +1006,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       }
     }
     const { error } = await supabase.from("messages").insert(rows);
-    if (error) {
-      console.error("[forwardMessages] insert failed", {
-        message: (error as unknown as { message?: string }).message,
-        targets: targetChatIds.length,
-        sources: sources.length
-      });
-    }
+    return !error;
   },
 
   /* ----- sending ----- */
@@ -1068,6 +1071,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   sendVoice: async (chatId, durationSec, waveform, audioBlob) => {
+    if (audioBlob && audioBlob.size > MAX_CHAT_MEDIA_BYTES) return;
     const me = useAuthStore.getState().user;
     if (!me) return;
     const cid = newId();
@@ -1097,7 +1101,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     // Upload the recording to the chat-attachments bucket so the recipient
     // can actually play it. Without this the receiver only sees a static
     // waveform with no audio source.
-    let publicUrl: string | undefined;
+    let uploadedPath: string | undefined;
     if (audioBlob) {
       const ext = audioBlob.type.includes("webm")
         ? "webm"
@@ -1106,26 +1110,27 @@ export const useChatStore = create<ChatState>((set, get) => ({
         : "ogg";
       const path = `${me.id}/voice-${Date.now()}-${Math.random().toString(36).slice(2, 9)}.${ext}`;
       const { data: up, error: upErr } = await supabase.storage
-        .from("chat-attachments")
+        .from(CHAT_MEDIA_BUCKET)
         .upload(path, audioBlob, {
-          cacheControl: "3600",
+          cacheControl: "0",
           upsert: false,
           contentType: audioBlob.type || "audio/webm"
         });
       if (upErr || !up) {
-        console.error("[sendVoice] upload failed", {
-          message: (upErr as unknown as { message?: string })?.message,
-          path
-        });
+        if (localUrl) URL.revokeObjectURL(localUrl);
+        set((s) => ({
+          messages: { ...s.messages, [chatId]: (s.messages[chatId] ?? []).filter((m) => m.id !== cid) }
+        }));
+        return;
       } else {
-        publicUrl = supabase.storage.from("chat-attachments").getPublicUrl(up.path).data.publicUrl;
+        uploadedPath = up.path;
       }
     }
     const voicePayload: { durationSec: number; waveform: number[]; url?: string } = {
       durationSec,
       waveform
     };
-    if (publicUrl) voicePayload.url = publicUrl;
+    if (uploadedPath) voicePayload.url = chatMediaUrl(uploadedPath);
     const { data, error } = await supabase
       .from("messages")
       .insert({
@@ -1139,8 +1144,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
       })
       .select()
       .single();
+    if (localUrl) URL.revokeObjectURL(localUrl);
     if (error || !data) {
-      console.error("[sendVoice] insert failed", error);
+      if (uploadedPath) void supabase.storage.from(CHAT_MEDIA_BUCKET).remove([uploadedPath]);
       set((s) => ({
         messages: { ...s.messages, [chatId]: (s.messages[chatId] ?? []).filter((m) => m.id !== cid) }
       }));
@@ -1157,7 +1163,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
                 status: "sent",
                 // Swap to the public URL so reloads keep working after the
                 // local blob URL is revoked.
-                voice: { ...m.voice!, url: publicUrl || m.voice?.url }
+                voice: voicePayload
               }
             : m
         )
@@ -1167,12 +1173,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   uploadAttachment: async (file) => {
     const me = useAuthStore.getState().user;
-    if (!me) return null;
+    if (!me || file.size > MAX_CHAT_MEDIA_BYTES) return null;
     // De-collide with a uuid prefix; keep extension so the browser MIME-sniffs
     // correctly and the audio/video tag knows what to do.
-    const ext = file.name.includes(".")
-      ? file.name.slice(file.name.lastIndexOf(".")).toLowerCase()
-      : "";
+    const ext = file.name.toLowerCase().match(/\.[a-z0-9]{1,12}$/)?.[0] ?? "";
     const path = `${me.id}/${newId()}${ext}`;
     // Some browsers leave file.type empty (drag-drop of .mp3 from Windows
     // Explorer, for instance). Supabase then stamps the object as
@@ -1197,11 +1201,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
       ".webp": "image/webp",
       ".pdf": "application/pdf"
     };
-    const resolvedType = file.type || mimeFromExt[ext] || "application/octet-stream";
+    const fileType = file.type.toLowerCase();
+    const resolvedType = /^(?:image\/(?:png|jpeg|gif|webp|avif|heic|heif|bmp)|video\/|audio\/|application\/pdf$)/.test(fileType)
+      ? fileType : mimeFromExt[ext] || "application/octet-stream";
     const { data, error } = await supabase.storage
-      .from("chat-attachments")
+      .from(CHAT_MEDIA_BUCKET)
       .upload(path, file, {
-        cacheControl: "3600",
+        cacheControl: "0",
         upsert: false,
         contentType: resolvedType
       });
@@ -1237,8 +1243,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       });
       return null;
     }
-    const { data: pub } = supabase.storage.from("chat-attachments").getPublicUrl(data.path);
-    return pub.publicUrl;
+    return chatMediaUrl(data.path);
   },
 
   sendAttachment: async (chatId, p) => {
@@ -1302,8 +1307,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         details: error?.details,
         hint: error?.hint,
         code: error?.code,
-        rawError: error,
-        insertRow
+        responseCode: error?.code
       });
       set((s) => ({
         messages: { ...s.messages, [chatId]: (s.messages[chatId] ?? []).filter((m) => m.id !== cid) }
@@ -1344,7 +1348,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
           .update({ status: "read" })
           .eq("chat_id", chatId)
           .neq("author_id", me.id)
-          .neq("status", "read");
+          .in("status", ["sent", "delivered"]);
       },
       mayPublish: () => canDisclosePrivacy(
         useSettingsStore.getState(),
@@ -1443,36 +1447,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
   },
 
   votePoll: async (chatId, messageId, optionId) => {
-    const me = useAuthStore.getState().user;
-    if (!me) return;
-    const msg = get().messages[chatId]?.find((m) => m.id === messageId);
-    if (!msg?.poll) return;
-    const multi = !!msg.poll.multi;
-    const updatedOptions = msg.poll.options.map((opt) => {
-      let voters = opt.voters || [];
-      if (opt.id === optionId) {
-        voters = voters.includes(me.id) ? voters.filter((v) => v !== me.id) : [...voters, me.id];
-      } else if (!multi) {
-        voters = voters.filter((v) => v !== me.id);
-      }
-      return { ...opt, voters };
-    });
-    const newPoll = { ...msg.poll, options: updatedOptions };
-    set((s) => ({
-      messages: {
-        ...s.messages,
-        [chatId]: (s.messages[chatId] || []).map((m) =>
-          m.id === messageId ? { ...m, poll: newPoll } : m
-        )
-      }
-    }));
-    const { data: row } = await supabase
-      .from("messages")
-      .select("payload")
-      .eq("id", messageId)
-      .single();
-    const merged = { ...((row?.payload as Record<string, unknown>) || {}), poll: newPoll };
-    await supabase.from("messages").update({ payload: merged }).eq("id", messageId);
+    if (!useAuthStore.getState().user) return;
+    const { error } = await supabase.rpc("toggle_message_poll_vote", { target: messageId, option_id: optionId });
+    if (!error) await get().fetchMessages(chatId);
   },
 
   /* ----- chat actions ----- */

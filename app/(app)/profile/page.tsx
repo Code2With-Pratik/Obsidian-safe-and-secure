@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import {
   Pencil,
   Settings,
@@ -21,20 +20,20 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { useAuthStore } from "@/store/use-auth-store";
 import { useSettingsStore } from "@/store/use-settings-store";
 import { initials, cn } from "@/lib/utils";
 import { EditProfileDialog } from "@/features/profile/edit-profile-dialog";
 import { ShareProfileDialog } from "@/features/profile/share-profile-dialog";
 import { QrProfileDialog } from "@/features/profile/qr-profile-dialog";
-import { useT } from "@/lib/i18n";
+import { RTL_LANGS, useLanguage, useT } from "@/lib/i18n";
 import { useStoriesStore } from "@/store/use-stories-store";
 
 export default function ProfilePage() {
   const t = useT();
+  const language = useLanguage();
   const user = useAuthStore((s) => s.user);
-  const name = user?.name || "New User";
+  const name = user?.name || t("New User");
   const privacy = useSettingsStore((s) => s.privacy);
   const privacyStatus = useSettingsStore((s) => s.privacyStatus);
   const privacyError = useSettingsStore((s) => s.privacyError);
@@ -47,7 +46,7 @@ export default function ProfilePage() {
   };
   const status = user?.status || "offline";
   const joinedDate = user?.createdAt
-    ? new Date(user.createdAt).toLocaleDateString(undefined, {
+    ? new Date(user.createdAt).toLocaleDateString(language, {
         month: "short",
         day: "numeric",
         year: "numeric"
@@ -65,9 +64,9 @@ export default function ProfilePage() {
   const bannerIsUrl = banner?.startsWith("http") || banner?.startsWith("data:");
 
   return (
-    <ScrollArea className="h-[calc(100dvh-4rem)]">
-      <div className="relative">
-        <div className="relative h-56 md:h-72 overflow-hidden">
+    <div className="mx-auto w-full max-w-6xl px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
+      <header className="glass relative rounded-[1.75rem]">
+        <div className="relative h-[clamp(7.5rem,25vw,15rem)] overflow-hidden rounded-t-[1.7rem]">
           {bannerIsUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
@@ -78,79 +77,65 @@ export default function ProfilePage() {
           ) : banner ? (
             <div className="absolute inset-0" style={{ background: banner }} />
           ) : (
-            <div className="absolute inset-0 bg-gradient-to-br from-violet-500 via-fuchsia-500 to-cyan-400" />
+            <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_78%_0%,hsl(var(--accent)/0.45),transparent_60%),linear-gradient(125deg,hsl(var(--primary)/0.62),hsl(var(--glass-surface-color))_95%)] dark:bg-[radial-gradient(ellipse_at_78%_0%,hsl(var(--accent)/0.28),transparent_60%),linear-gradient(125deg,hsl(var(--primary)/0.52),hsl(var(--glass-surface-color))_95%)]" />
           )}
           {/* Mobile-only: on web the Settings entry already lives in the
               left sidebar, so a second icon on the banner would be redundant. */}
           <Link
             href="/settings"
             aria-label={t("Open settings")}
-            className="md:hidden absolute top-4 right-4 size-10 rounded-full glass border border-white/20 backdrop-blur grid place-items-center text-white hover:bg-white/15 hover:scale-105 active:scale-95 transition shadow-floating"
+            className="glass-strong absolute end-3 top-3 grid size-11 place-items-center rounded-xl text-foreground transition-colors hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden"
           >
             <Settings className="size-[18px]" />
           </Link>
         </div>
 
-        <div className="max-w-5xl mx-auto px-4 md:px-8 -mt-16 md:-mt-20 relative">
-          <div className="flex flex-col md:flex-row items-start md:items-end gap-4">
-            <div className="relative">
+        <div className="relative px-4 pb-4 sm:px-6 sm:pb-6">
+          <div className="relative -mt-10 w-fit sm:-mt-14">
               <button
                 type="button"
                 onClick={() => openStoryPrompt("me")}
                 aria-label={t("View profile or story")}
-                className="relative block rounded-full"
+                className="relative grid size-20 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-4 focus-visible:ring-offset-background focus-visible:ring-ring sm:size-28"
               >
-                {/* Story ring sits OUTSIDE the photo (it keeps its full size);
-                    a slow gradient spin when unwatched, dimmed once viewed. */}
-                {meHasStory &&
-                  (meViewed ? (
-                    <span className="absolute rounded-full bg-foreground/30" style={{ inset: -8 }} />
-                  ) : (
-                    <motion.span
-                      className="absolute rounded-full bg-gradient-to-tr from-violet-500 via-fuchsia-500 to-cyan-400"
-                      style={{ inset: -8 }}
-                      animate={{ rotate: [0, 360] }}
-                      transition={{ duration: 6, repeat: Infinity, ease: "linear" }}
-                    />
-                  ))}
-                <Avatar className="relative size-28 md:size-36 ring-4 ring-background shadow-floating">
+                {meHasStory && (
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      "absolute -inset-[5px] rounded-full",
+                      meViewed ? "bg-muted-foreground" : "bg-gradient-to-tr from-primary to-accent"
+                    )}
+                  />
+                )}
+                <Avatar className="relative size-full ring-[3px] ring-background shadow-floating">
                   <AvatarImage src={user?.avatar} />
                   <AvatarFallback>{initials(name)}</AvatarFallback>
                 </Avatar>
               </button>
-              <button
-                onClick={() => setEditOpen(true)}
-                aria-label={t("Edit profile")}
-                className="absolute bottom-1 right-1 size-9 rounded-full bg-primary grid place-items-center shadow-glow ring-2 ring-background hover:scale-105 active:scale-95 transition"
-              >
-                <Pencil className="size-4 text-primary-foreground" />
-              </button>
-            </div>
-            <div className="flex-1">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-4xl md:text-5xl font-display font-semibold tracking-tight">{name}</h1>
-              </div>
-              {/* `text-muted-foreground` was disappearing against the
-                  banner gradient. Using the theme's `--foreground` token at
-                  reduced opacity stays black in light mode and white in
-                  dark mode while still reading as "secondary" text. */}
-              <p className="text-foreground/75 text-base md:text-lg">
-                @{user?.username || "user"}
+          </div>
+          <div className="mt-3 flex min-w-0 flex-col gap-4 sm:mt-4 lg:flex-row lg:items-end lg:justify-between">
+            <div className="min-w-0 flex-1">
+              <h1 dir="auto" className="text-start font-display text-[clamp(1.7rem,4vw,2.65rem)] font-semibold leading-tight tracking-tight [overflow-wrap:anywhere]">
+                {name}
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground [overflow-wrap:anywhere] sm:text-base">
+                {user?.username && <bdi dir="ltr">@{user.username}</bdi>}
                 {user?.pronouns ? ` · ${user.pronouns}` : ""}
               </p>
-              {user?.profession && <p className="mt-2 max-w-xl">{user.profession}</p>}
-              <div className="mt-3 flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
+              {user?.profession && <p dir="auto" className="mt-2 max-w-xl text-sm text-start [overflow-wrap:anywhere]">{user.profession}</p>}
+              <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
                 {user?.location && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <MapPin className="size-3.5" /> {user.location}
+                  <span className="inline-flex min-w-0 items-center gap-1.5">
+                    <MapPin aria-hidden="true" className="size-3.5 shrink-0" />
+                    <bdi className="[overflow-wrap:anywhere]">{user.location}</bdi>
                   </span>
                 )}
                 <span className="inline-flex items-center gap-1.5">
-                  <Calendar className="size-3.5" /> {t("Joined")} {joinedDate || t("Recently")}
+                  <Calendar aria-hidden="true" className="size-3.5 shrink-0" /> {t("Joined")} {joinedDate || t("Recently")}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className={cn(
-                    "size-1.5 rounded-full",
+                    "size-1.5 shrink-0 rounded-full",
                     status === "online" && "bg-emerald-400",
                     status === "away" && "bg-amber-400",
                     status === "busy" && "bg-red-400",
@@ -159,49 +144,51 @@ export default function ProfilePage() {
                 </span>
               </div>
             </div>
-            {/* Own-profile actions: Edit (primary), Share, QR. Message/Call/
-                Video belong on *other users'* profiles — you can't message
-                yourself. Make these conditional on `user.id === viewer.id`
-                once non-own-profile rendering is supported. */}
-            <div className="flex gap-2">
-              <Button variant="gradient" onClick={() => setEditOpen(true)}>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] gap-2 sm:flex sm:shrink-0">
+              <Button variant="default" className="min-h-11 min-w-0 whitespace-normal px-3" onClick={() => setEditOpen(true)} disabled={!user}>
                 <Pencil /> {t("Edit profile")}
               </Button>
               <Button
                 variant="glass"
+                size="icon-touch"
                 onClick={() => setShareOpen(true)}
                 aria-label={t("Share profile")}
+                disabled={!user}
               >
                 <Share2 />
               </Button>
               <Button
                 variant="glass"
+                size="icon-touch"
                 onClick={() => setQrOpen(true)}
                 aria-label={t("Profile QR")}
+                disabled={!user}
               >
                 <QrCode />
               </Button>
             </div>
           </div>
+        </div>
+      </header>
 
-          <Tabs defaultValue="about" className="mt-8">
-            <TabsList>
-              <TabsTrigger value="about">{t("About")}</TabsTrigger>
-              <TabsTrigger value="activity">{t("Activity")}</TabsTrigger>
-              <TabsTrigger value="privacy">{t("Privacy")}</TabsTrigger>
+          <Tabs defaultValue="about" dir={RTL_LANGS.has(language) ? "rtl" : "ltr"} className="mt-4 sm:mt-6">
+            <TabsList className="grid h-auto grid-cols-3 gap-1 sm:inline-flex">
+              <TabsTrigger className="min-h-11 min-w-0 whitespace-normal px-1 text-center [overflow-wrap:anywhere] sm:px-4" value="about">{t("About")}</TabsTrigger>
+              <TabsTrigger className="min-h-11 min-w-0 whitespace-normal px-1 text-center [overflow-wrap:anywhere] sm:px-4" value="activity">{t("Activity")}</TabsTrigger>
+              <TabsTrigger className="min-h-11 min-w-0 whitespace-normal px-1 text-center [overflow-wrap:anywhere] sm:px-4" value="privacy">{t("Privacy")}</TabsTrigger>
             </TabsList>
 
-            <TabsContent value="about" className="mt-5">
-              <div className="grid md:grid-cols-2 gap-3">
-                <div className="glass rounded-2xl p-5">
-                  <h3 className="font-semibold text-sm mb-3">{t("Bio card")}</h3>
-                  <p className="text-sm text-muted-foreground whitespace-pre-line">
+            <TabsContent value="about" className="mt-3">
+              <div className="grid gap-3 md:grid-cols-2">
+                <section className="glass min-w-0 rounded-2xl p-4 sm:p-5">
+                  <h2 className="mb-3 text-sm font-semibold">{t("Bio card")}</h2>
+                  <p dir="auto" className="whitespace-pre-line text-start text-sm text-muted-foreground [overflow-wrap:anywhere]">
                     {user?.bio || t("No bio yet.")}
                   </p>
-                </div>
+                </section>
 
-                <div className="glass rounded-2xl p-5">
-                  <h3 className="font-semibold text-sm mb-3">{t("Links")}</h3>
+                <section className="glass min-w-0 rounded-2xl p-4 sm:p-5">
+                  <h2 className="mb-3 text-sm font-semibold">{t("Links")}</h2>
                   <div className="space-y-2">
                     {user?.links?.website && (
                       <LinkRow
@@ -245,17 +232,17 @@ export default function ProfilePage() {
                         </p>
                       )}
                   </div>
-                </div>
+                </section>
               </div>
             </TabsContent>
 
-            <TabsContent value="activity" className="mt-5">
+            <TabsContent value="activity" className="mt-3">
               <div className="glass rounded-2xl p-5 space-y-3">
                 <p className="text-sm text-muted-foreground">{t("No activity yet.")}</p>
               </div>
             </TabsContent>
 
-            <TabsContent value="privacy" className="mt-5">
+            <TabsContent value="privacy" className="mt-3">
               <div className="glass rounded-2xl p-5 space-y-2">
                 <PrivacyRow
                   icon={<Lock />}
@@ -289,9 +276,6 @@ export default function ProfilePage() {
               </div>
             </TabsContent>
           </Tabs>
-          <div className="h-16" />
-        </div>
-      </div>
       <EditProfileDialog open={editOpen} onOpenChange={setEditOpen} />
       {user && (
         <>
@@ -307,15 +291,6 @@ export default function ProfilePage() {
           />
         </>
       )}
-    </ScrollArea>
-  );
-}
-
-function Stat({ k, v }: { k: string; v: string }) {
-  return (
-    <div className="glass-subtle rounded-2xl p-4 text-center">
-      <div className="text-2xl font-semibold neon-text">{k}</div>
-      <div className="text-xs text-muted-foreground mt-0.5">{v}</div>
     </div>
   );
 }
@@ -337,14 +312,14 @@ function LinkRow({
 }) {
   const content = (
     <>
-      <div className="size-9 rounded-lg bg-foreground/10 grid place-items-center [&_svg]:size-4">
+      <div className="size-9 shrink-0 rounded-lg bg-foreground/10 grid place-items-center [&_svg]:size-4">
         {icon}
       </div>
       <div className="flex-1 min-w-0">
         <div className="text-sm font-medium">{label}</div>
-        <div className="text-[11px] text-muted-foreground truncate">{sub}</div>
+        <div className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{sub}</div>
       </div>
-      {pulse && <span className="size-2 rounded-full bg-emerald-400 animate-pulse" />}
+      {pulse && <span className="size-2 shrink-0 rounded-full bg-emerald-400" />}
     </>
   );
 
@@ -357,7 +332,7 @@ function LinkRow({
         href={href}
         target="_blank"
         rel="noopener noreferrer"
-        className="flex items-center gap-3 p-2 rounded-xl glass-subtle hover:bg-foreground/5 transition cursor-pointer"
+        className="glass-subtle flex items-center gap-3 rounded-xl p-2 transition-[filter] hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:brightness-110"
       >
         {content}
       </a>
@@ -388,8 +363,8 @@ function PrivacyRow({
 }) {
   return (
     <div className="flex items-center gap-3 p-2 rounded-xl glass-subtle">
-      <div className="size-9 rounded-lg bg-foreground/10 grid place-items-center [&_svg]:size-4">{icon}</div>
-      <div className="flex-1">
+      <div className="size-9 shrink-0 rounded-lg bg-foreground/10 grid place-items-center [&_svg]:size-4">{icon}</div>
+      <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <div className="text-sm font-medium">{label}</div>
         <div className="text-[11px] text-muted-foreground">{sub}</div>
       </div>

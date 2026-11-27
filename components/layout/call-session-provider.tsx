@@ -6,7 +6,8 @@ import "@livekit/components-styles";
 import { useUIStore } from "@/store/use-ui-store";
 import { useCallStore } from "@/store/use-call-store";
 
-const LIVEKIT_URL = process.env.NEXT_PUBLIC_LIVEKIT_URL;
+const CallConnectionError = React.createContext(false);
+export const useCallConnectionError = () => React.useContext(CallConnectionError);
 
 /**
  * Hoists the `<LiveKitRoom>` connection into the AppShell so the call
@@ -32,65 +33,44 @@ export function CallSessionProvider({
   const activeCall = useUIStore((s) => s.activeCall);
   const outgoing = useCallStore((s) => s.outgoing);
 
-  // Resolve the room name once we have either a real session or a fallback
-  // demo chat. Lock it in a ref so transient null states (a remote-hangup
-  // event clearing `outgoing` mid-call) don't switch to a different room
-  // and force a reconnect.
-  const roomNameRef = React.useRef<string | undefined>(undefined);
-  const candidate =
-    outgoing?.roomName ??
-    (activeCall?.chatId ? `call-${activeCall.chatId}` : undefined);
-  if (!roomNameRef.current && candidate) {
-    roomNameRef.current = candidate;
-  }
-  // Reset the locked room name once the call ends, otherwise the next call
-  // would attempt to reuse a stale room name.
-  React.useEffect(() => {
-    if (!activeCall && !outgoing) {
-      roomNameRef.current = undefined;
-      setLkToken(null);
-    }
-  }, [activeCall, outgoing]);
+  const roomName = activeCall && outgoing?.roomName;
+  const [connection, setConnection] = React.useState<{ room: string; token: string; url: string } | null>(null);
+  const [failedRoom, setFailedRoom] = React.useState<string | null>(null);
 
-  const roomName = roomNameRef.current;
-
-  // Mint a token whenever we have a fresh room name to join.
-  const [lkToken, setLkToken] = React.useState<string | null>(null);
   React.useEffect(() => {
-    if (!LIVEKIT_URL || !roomName) return;
-    let cancelled = false;
-    (async () => {
+    if (!roomName) return;
+    const controller = new AbortController();
+    void (async () => {
       try {
-        const res = await fetch("/api/livekit/token", {
+        const response = await fetch("/api/livekit/token", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ roomName })
+          body: JSON.stringify({ roomName }),
+          signal: controller.signal
         });
-        if (!res.ok) throw new Error(await res.text());
-        const { token } = (await res.json()) as { token: string };
-        if (!cancelled) setLkToken(token);
-      } catch (err) {
-        console.warn("[CallSessionProvider] token fetch failed:", err);
+        if (!response.ok) throw new Error("Call unavailable");
+        const { token, url } = await response.json() as { token: string; url: string };
+        if (!controller.signal.aborted) setConnection({ room: roomName, token, url });
+      } catch {
+        if (!controller.signal.aborted) setFailedRoom(roomName);
       }
     })();
-    return () => {
-      cancelled = true;
-    };
+    return () => controller.abort();
   }, [roomName]);
 
-  const useLivekit = !!(LIVEKIT_URL && lkToken && activeCall);
-
-  if (!useLivekit) {
-    return <>{children}</>;
+  const failed = !!activeCall && (!roomName || failedRoom === roomName);
+  if (!roomName || connection?.room !== roomName || failed) {
+    return <CallConnectionError.Provider value={failed}>{children}</CallConnectionError.Provider>;
   }
 
   return (
     <LiveKitRoom
-      token={lkToken!}
-      serverUrl={LIVEKIT_URL}
+      token={connection.token}
+      serverUrl={connection.url}
       connect
       audio
       video={activeCall?.video !== false}
+      onError={() => setFailedRoom(roomName)}
       className="contents"
       data-lk-theme="default"
     >

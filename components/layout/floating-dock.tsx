@@ -136,7 +136,7 @@ export function FloatingMiniCall() {
           exit={{ opacity: 0, scale: 0.85 }}
           transition={{ type: "spring", stiffness: 260, damping: 24 }}
           whileDrag={{ scale: 1.03, cursor: "grabbing" }}
-          className="fixed left-0 top-0 z-[70] glass-strong glass-specular border border-white/15 rounded-3xl shadow-floating overflow-hidden w-[268px] select-none touch-none cursor-grab"
+          className="fixed left-0 top-0 z-[70] glass-floating rounded-3xl overflow-hidden w-[268px] select-none touch-none cursor-grab"
         >
           <div
             onDoubleClick={() => router.push("/calls/active")}

@@ -6,6 +6,7 @@ import {
   prefersMarkdown
 } from "@/lib/agent-content";
 import { updateSession } from "@/lib/supabase/middleware";
+import { SITE_URL } from "@/lib/site-config";
 
 const KNOWN_ROUTE_PREFIXES = [
   "/2fa",
@@ -58,6 +59,20 @@ function markdownResponse(body: string, status = 200) {
 
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
+  const isApi = pathname === "/api" || pathname.startsWith("/api/");
+  if (isApi && !["GET", "HEAD", "OPTIONS"].includes(request.method)) {
+    const source = request.headers.get("origin");
+    if (request.headers.get("sec-fetch-site") === "cross-site" ||
+        (source && source !== request.nextUrl.origin && source !== SITE_URL)) {
+      return NextResponse.json({ error: "Cross-origin request denied" }, {
+        status: 403, headers: { "Cache-Control": "private, no-store" }
+      });
+    }
+    const contentType = request.headers.get("content-type")?.split(";")[0].trim().toLowerCase();
+    if (request.method !== "DELETE" && contentType !== "application/json") {
+      return NextResponse.json({ error: "Expected application/json" }, { status: 415 });
+    }
+  }
 
   if (prefersMarkdown(request.headers.get("Accept"))) {
     const markdown = markdownForPath(pathname);
@@ -91,6 +106,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/api/:path*",
     "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|txt|xml|webmanifest|mp3)$).*)"
   ]
 };

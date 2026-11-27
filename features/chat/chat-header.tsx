@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -25,21 +24,20 @@ import {
   Download,
   Star,
   Users,
-  Sparkles,
   Copy as CopyIcon,
   Forward as ForwardIcon,
   X as XIcon
-} from "@/components/animate-ui/icons";
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AnimatedAvatar } from "@/components/animated-avatar";
-import { Badge } from "@/components/ui/badge";
+import { useToast } from "@/components/ui/toaster";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuShortcut,
   DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu";
 import { useUIStore } from "@/store/use-ui-store";
@@ -48,22 +46,22 @@ import { useCallStore } from "@/store/use-call-store";
 import { useStoriesStore } from "@/store/use-stories-store";
 import { useImageLightbox } from "@/features/chat/image-lightbox";
 import { StoryAvatar } from "@/components/stories/story-avatar";
-import { users as allUsers } from "@/lib/mock-data";
-import { formatLastSeen } from "@/lib/utils";
+import { cn, copyText, formatLastSeen } from "@/lib/utils";
 import { useChatThemeStore } from "@/store/use-chat-theme-store";
 import { useMessageSelectionStore } from "@/store/use-message-selection-store";
 import { useAuthStore } from "@/store/use-auth-store";
-import { copyText } from "@/lib/utils";
-import { useT } from "@/lib/i18n";
+import { RTL_LANGS, useLanguage, useT } from "@/lib/i18n";
 import { ChatThemeDialog } from "./chat-theme-dialog";
 import { DeleteMessageDialog } from "./delete-message-dialog";
 import { ScheduleMessageDialog } from "./attachment-dialogs";
+import { ForwardDialog } from "./forward-dialog";
+import type { Chat } from "@/types";
 
 /** Stable empty array used as the fallback for `selected[chat.id]` so the
  *  Zustand selector doesn't return a fresh `[]` on every render (which
  *  trips React's "getSnapshot should be cached" / max-update-depth loop). */
 const EMPTY_SELECTED_IDS: string[] = [];
-import type { Chat } from "@/types";
+const HEADER_CLASS = "glass-chrome relative z-10 flex h-16 min-w-0 shrink-0 items-center gap-1.5 border-x-0 border-t-0 px-1.5 sm:gap-2 sm:px-3";
 
 export function ChatHeader({
   chat,
@@ -79,16 +77,13 @@ export function ChatHeader({
 }) {
   const router = useRouter();
   const t = useT();
+  const language = useLanguage();
+  const { toast } = useToast();
   const me = useAuthStore((s) => s.user);
-  const onlineUsers = useChatStore((s) => s.onlineUsers);
-  const typingMap = useChatStore((s) => s.typing);
-  const isTyping = (typingMap[chat.id]?.length ?? 0) > 0;
-  
-  // DM chats: check if the other member is online
-  const otherMemberId = chat.memberIds?.find(id => id !== me?.id);
-  const isOnline = chat.type === 'dm' 
-    ? (otherMemberId && onlineUsers.includes(otherMemberId)) 
-    : !!chat.online;
+  const otherMemberId = chat.memberIds?.find((id) => id !== me?.id);
+  const otherIsOnline = useChatStore((s) => !!otherMemberId && s.onlineUsers.includes(otherMemberId));
+  const isOnline = chat.type === "dm" ? otherIsOnline : !!chat.online;
+  const isTyping = useChatStore((s) => (s.typing[chat.id]?.length ?? 0) > 0);
 
   const startCallStore = useUIStore((s) => s.startCall);
   const startCallSession = useCallStore((s) => s.start);
@@ -98,7 +93,7 @@ export function ChatHeader({
   const favouriteChat = useChatStore((s) => s.favouriteChat);
   const clearChat = useChatStore((s) => s.clearChat);
   const blockUser = useChatStore((s) => s.blockUser);
-  const messages = useChatStore((s) => s.messages);
+  const chatMessages = useChatStore((s) => s.messages[chat.id]);
 
   const themeId = useChatThemeStore((s) => s.byChat[chat.id] ?? "default");
   const selectionCount = useMessageSelectionStore(
@@ -107,6 +102,24 @@ export function ChatHeader({
   const clearSelection = useMessageSelectionStore((s) => s.clear);
   const removeMessages = useChatStore((s) => s.removeMessages);
   const selectionActive = selectionCount > 0;
+  const [forwardOpen, setForwardOpen] = React.useState(false);
+  const [callPending, setCallPending] = React.useState(false);
+  const callPendingRef = React.useRef(false);
+  const headerRef = React.useRef<HTMLElement>(null);
+  const [headerWidth, setHeaderWidth] = React.useState(0);
+  const showVideo = headerWidth >= 410;
+  const showSearch = headerWidth >= 460;
+
+  React.useEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+    setHeaderWidth(header.clientWidth);
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => setHeaderWidth(header.clientWidth));
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, [selectionActive]);
+
   const rightPanel = useUIStore((s) => s.rightPanel);
   const setRightPanel = useUIStore((s) => s.setRightPanel);
   // Clicking the header NAME (or "View profile") toggles the docked
@@ -127,7 +140,6 @@ export function ChatHeader({
   const [clearChatOpen, setClearChatOpen] = React.useState(false);
   const [blockOpen, setBlockOpen] = React.useState(false);
   const sendAttachment = useChatStore((s) => s.sendAttachment);
-  const profileCache = useChatStore((s) => s.profiles);
 
   // DM → resolve the single user to show their story ring on the header avatar.
   const storyUserId = chat.type === "dm" ? otherMemberId : undefined;
@@ -136,30 +148,34 @@ export function ChatHeader({
   );
 
   const startCall = async (video: boolean) => {
-    // Group / channel / ghost-room chats start a multi-party call; a DM is 1-on-1.
+    if (callPendingRef.current) return;
+    if (!process.env.NEXT_PUBLIC_LIVEKIT_URL || useUIStore.getState().activeCall) {
+      toast({ title: t("Unable to start call"), variant: "destructive" });
+      return;
+    }
     const isGroup = chat.type !== "dm" && chat.type !== "secret";
-    // Persist the call_session + ring the invitees BEFORE navigating so the
-    // recipient's IncomingCallModal can appear at the same moment the
-    // caller's active-call screen does. Failures fall back to the legacy
-    // local-only flow so unconfigured deployments still work.
-    void startCallSession({
-      chatId: chat.id,
-      video,
-      isGroup
-    });
-    startCallStore({
-      chatId: chat.id,
-      name: chat.name,
-      avatar: chat.avatar,
-      video,
-      group: isGroup,
-      participants: isGroup
-        ? Math.max(2, chat.memberIds?.length ?? chat.membersCount ?? 4)
-        : 2,
-      // Send the user back to this exact chat when they hang up.
-      returnTo: `/chats/${chat.id}`
-    });
-    router.push("/calls/active");
+    callPendingRef.current = true;
+    setCallPending(true);
+    try {
+      const session = await startCallSession({ chatId: chat.id, video, isGroup });
+      if (!session) {
+        toast({ title: t("Unable to start call"), variant: "destructive" });
+        return;
+      }
+      startCallStore({
+        chatId: chat.id,
+        name: chat.name,
+        avatar: chat.avatar,
+        video,
+        group: isGroup,
+        participants: isGroup ? Math.max(2, chat.memberIds?.length ?? chat.membersCount ?? 4) : 2,
+        returnTo: `/chats/${chat.id}`
+      });
+      router.push("/calls/active");
+    } finally {
+      callPendingRef.current = false;
+      setCallPending(false);
+    }
   };
 
   const copySelected = () => {
@@ -189,20 +205,19 @@ export function ChatHeader({
   const selectedIds = selectedIdsRaw ?? EMPTY_SELECTED_IDS;
   const allSelectedAreMine = React.useMemo(() => {
     if (!me?.id || selectedIds.length === 0) return false;
-    const list = messages[chat.id] ?? [];
+    const list = chatMessages ?? [];
     return selectedIds.every((id) => list.find((m) => m.id === id)?.authorId === me.id);
-  }, [selectedIds, messages, chat.id, me?.id]);
+  }, [selectedIds, chatMessages, me?.id]);
 
   if (selectionActive) {
     return (
       <>
-        <div className="relative z-10 flex items-center gap-2 px-3 md:px-5 h-16 border-b border-border/40 backdrop-blur-2xl backdrop-saturate-180 bg-card/70 dark:bg-card/65 glass-specular shadow-[0_8px_24px_-16px_rgba(0,0,0,0.5)]">
+        <header ref={headerRef} className={HEADER_CLASS}>
           <Button
             variant="ghost"
-            size="icon"
+            size="icon-touch"
             onClick={() => clearSelection(chat.id)}
-            aria-label="Exit selection mode"
-            className="[&_svg]:size-6 dark:text-white dark:hover:text-white"
+            aria-label={t("Exit selection mode")}
           >
             <XIcon />
           </Button>
@@ -210,41 +225,47 @@ export function ChatHeader({
             <p className="font-semibold text-[15px] truncate">
               {selectionCount} {t("selected")}
             </p>
-            <p className="text-[11px] text-muted-foreground">{t("Tap messages to add or remove")}</p>
+            <p className="truncate text-xs text-muted-foreground">{t("Tap messages to add or remove")}</p>
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex shrink-0 items-center gap-0.5">
             <Button
               variant="ghost"
-              size="icon"
+              size="icon-touch"
               onClick={copySelected}
-              aria-label="Copy selected"
-              title="Copy"
-              className="[&_svg]:size-[22px] dark:text-white dark:hover:text-white"
+              aria-label={t("Copy selected")}
+              title={t("Copy")}
             >
               <CopyIcon />
             </Button>
             <Button
               variant="ghost"
-              size="icon"
-              aria-label="Forward selected"
-              title="Forward"
-              onClick={() => clearSelection(chat.id)}
-              className="[&_svg]:size-[22px] dark:text-white dark:hover:text-white"
+              size="icon-touch"
+              aria-label={t("Forward selected")}
+              title={t("Forward")}
+              onClick={() => setForwardOpen(true)}
             >
               <ForwardIcon />
             </Button>
             <Button
               variant="ghost"
-              size="icon"
+              size="icon-touch"
               onClick={deleteSelected}
-              aria-label="Delete selected"
-              title="Delete"
-              className="[&_svg]:size-[22px] text-rose-400 hover:text-rose-300"
+              aria-label={t("Delete selected")}
+              title={t("Delete")}
+              className="text-rose-700 hover:text-rose-800 dark:text-rose-400 dark:hover:text-rose-300"
             >
               <Trash2 />
             </Button>
           </div>
-        </div>
+        </header>
+        {forwardOpen && (
+          <ForwardDialog
+            open
+            messageIds={selectedIds}
+            onClose={() => setForwardOpen(false)}
+            onForwarded={() => clearSelection(chat.id)}
+          />
+        )}
         <DeleteMessageDialog
           open={deleteOpen}
           count={selectedIds.length}
@@ -268,58 +289,60 @@ export function ChatHeader({
   const searchActive = search != null;
 
   return (
-    <div className="relative z-10 flex items-center gap-3 px-3 md:px-5 h-16 border-b border-border/40 backdrop-blur-2xl backdrop-saturate-180 bg-card/70 dark:bg-card/65 glass-specular shadow-[0_8px_24px_-16px_rgba(0,0,0,0.5)]">
+    <header ref={headerRef} className={HEADER_CLASS}>
       {searchActive ? (
         <>
           <Button
             variant="ghost"
-            size="icon"
+            size="icon-touch"
             onClick={() => onCloseSearch?.()}
-            aria-label="Close search"
-            className="[&_svg]:size-[22px] dark:text-white dark:hover:text-white"
+            aria-label={t("Close search")}
           >
-            <ChevronLeft />
+            <ChevronLeft className="rtl:rotate-180" />
           </Button>
           <div className="relative flex-1 min-w-0">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
+            <Search aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <input
               autoFocus
+              type="search"
+              aria-label={t("Search in chat")}
               value={search ?? ""}
               onChange={(e) => onSearchChange?.(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Escape") onCloseSearch?.();
               }}
-              placeholder={`${t("Search in chat")} · ${chat.name}…`}
-              className="w-full h-10 pl-9 pr-9 rounded-full glass-subtle border border-border/60 bg-transparent text-sm outline-none focus:ring-2 focus:ring-cyan-400/60 placeholder:text-muted-foreground/70"
+              placeholder={t("Search in chat")}
+              className="glass-subtle h-11 w-full rounded-xl ps-9 pe-11 text-base outline-none focus:ring-2 focus:ring-ring placeholder:text-muted-foreground sm:text-sm [&::-webkit-search-cancel-button]:hidden"
             />
             {search && search.length > 0 && (
-              <button
+              <Button
+                variant="ghost"
+                size="icon-touch"
                 onClick={() => onSearchChange?.("")}
-                aria-label="Clear search"
-                className="absolute right-2 top-1/2 -translate-y-1/2 size-6 rounded-full grid place-items-center hover:bg-foreground/10"
+                aria-label={t("Clear search")}
+                className="absolute end-0 top-0"
               >
-                <XIcon className="size-3.5" />
-              </button>
+                <XIcon />
+              </Button>
             )}
           </div>
         </>
       ) : (
         <>
-          <Link href="/chats" className="md:hidden">
-            <Button variant="ghost" size="icon" className="[&_svg]:size-7 dark:text-white dark:hover:text-white">
-              <ChevronLeft />
-            </Button>
-          </Link>
+          <Button variant="ghost" size="icon-touch" asChild className="md:hidden">
+            <Link href="/chats" aria-label={t("Back to chats")}>
+              <ChevronLeft className="rtl:rotate-180" />
+            </Link>
+          </Button>
 
-          <div className="flex items-center gap-3 flex-1 min-w-0 -ml-2 pl-2 py-1.5">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
             {/* Avatar is its OWN button now (was bundled with the name).
                 Click the AVATAR → "Profile / Story" prompt for DMs, or
                 straight-to-lightbox for groups. Click the NAME → toggle
                 the docked details panel as before. */}
             <button
               type="button"
-              onClick={(e) => {
-                e.stopPropagation();
+              onClick={() => {
                 if (chat.type === "dm" && storyUserId) {
                   openPrompt(storyUserId);
                 } else if (chat.type !== "dm" && chat.avatar) {
@@ -331,15 +354,15 @@ export function ChatHeader({
                 }
               }}
               aria-label={chat.type === "dm" ? t("View profile or story") : t("View group photo")}
-              className="rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-ring shrink-0"
+              className="grid size-11 shrink-0 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {hasStory && storyUserId ? (
-                <StoryAvatar userId={storyUserId} src={chat.avatar} name={chat.name} size={40} />
+                <StoryAvatar userId={storyUserId} src={chat.avatar} name={chat.name} size={34} decorative />
               ) : (
                 <AnimatedAvatar
                   src={chat.avatar}
                   name={chat.name}
-                  size={40}
+                  size={38}
                   status={isOnline ? "online" : "offline"}
                   pulse={false}
                   breathe={false}
@@ -349,20 +372,18 @@ export function ChatHeader({
               )}
             </button>
             <button
+              type="button"
               onClick={openProfile}
-              className="flex items-center gap-3 flex-1 min-w-0 hover:bg-foreground/[0.03] rounded-xl py-1 transition group"
+              aria-label={`${t("View profile")} · ${chat.name}`}
+              aria-expanded={rightPanel === "details"}
+              className="min-h-11 min-w-0 flex-1 rounded-lg py-1 text-start transition-colors hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
-              <div className="flex-1 min-w-0 text-left">
-                <div className="flex items-center gap-2">
-                  <span className="font-semibold truncate">{chat.name}</span>
-                  {chat.encrypted && <Lock className="size-3.5 text-emerald-400" />}
-                  {chat.type === "ghost" && (
-                    <Badge variant="glass" className="!text-[10px]">
-                      <Ghost className="size-2.5" /> ghost
-                    </Badge>
-                  )}
-                </div>
-                <div className={`text-[11px] truncate ${isTyping ? "text-cyan-400" : "text-muted-foreground"}`}>
+              <span className="flex min-w-0 items-center gap-1.5">
+                <bdi className="truncate text-sm font-semibold leading-tight sm:text-base">{chat.name}</bdi>
+                {chat.encrypted && <Lock aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />}
+                {chat.type === "ghost" && <Ghost aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />}
+              </span>
+              <span className={cn("mt-0.5 block truncate text-xs leading-tight", isTyping ? "text-readable-accent" : "text-muted-foreground")}>
                   {chat.type === "group" || chat.type === "channel"
                     ? isTyping
                       ? t("typing…")
@@ -374,72 +395,85 @@ export function ChatHeader({
                     : chat.lastSeenAt
                     ? `${t("last seen")} ${formatLastSeen(new Date(chat.lastSeenAt))}`
                     : t("last seen recently")}
-                </div>
-              </div>
+              </span>
             </button>
           </div>
         </>
       )}
 
-      <div className={`flex items-center gap-1 ${searchActive ? "hidden" : ""}`}>
+      {!searchActive && (
+      <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
         <Button
           variant="ghost"
-          size="icon"
-          onClick={() => startCall(false)}
+          size="icon-touch"
+          disabled={callPending}
+          onClick={() => void startCall(false)}
+          aria-label={t("Voice call")}
           title={t("Voice call")}
-          className="[&_svg]:size-[22px] dark:text-white dark:hover:text-white"
         >
-          <Phone />
+          <Phone aria-hidden="true" />
         </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => startCall(true)}
-          title={t("Video call")}
-          className="[&_svg]:size-[22px] dark:text-white dark:hover:text-white"
-        >
-          <Video />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => onSearchChange?.("")}
-          title={t("Search in chat")}
-          aria-label={t("Search in chat")}
-          className="[&_svg]:size-[22px] dark:text-white dark:hover:text-white"
-        >
-          <Search />
-        </Button>
+        {showVideo && (
+          <Button
+            variant="ghost"
+            size="icon-touch"
+            disabled={callPending}
+            onClick={() => void startCall(true)}
+            title={t("Video call")}
+            aria-label={t("Video call")}
+          >
+            <Video aria-hidden="true" />
+          </Button>
+        )}
+        {showSearch && onSearchChange && (
+          <Button
+            variant="ghost"
+            size="icon-touch"
+            onClick={() => onSearchChange("")}
+            title={t("Search in chat")}
+            aria-label={t("Search in chat")}
+          >
+            <Search aria-hidden="true" />
+          </Button>
+        )}
 
-        <DropdownMenu>
+        <DropdownMenu dir={RTL_LANGS.has(language) ? "rtl" : "ltr"}>
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              size="icon"
-              aria-label="More options"
-              className="[&_svg]:size-[22px] dark:text-white dark:hover:text-white"
+              size="icon-touch"
+              aria-label={t("More options")}
+              title={t("More options")}
             >
               <MoreVertical />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="!w-64">
-            <DropdownMenuLabel className="flex items-center justify-between !text-[10px]">
-              <span>{chat.name}</span>
-              <span className="text-cyan-400 normal-case">{themeId}</span>
+          <DropdownMenuContent align="end" collisionPadding={8} className="w-64">
+            <DropdownMenuLabel className="flex min-w-0 items-center justify-between gap-2 text-xs">
+              <bdi className="truncate">{chat.name}</bdi>
+              <span className="shrink-0 text-readable-accent">{themeId}</span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
 
+            {!showVideo && (
+              <DropdownMenuItem disabled={callPending} onSelect={() => void startCall(true)}>
+                <Video aria-hidden="true" />
+                {t("Video call")}
+              </DropdownMenuItem>
+            )}
+            {!showSearch && onSearchChange && (
+              <DropdownMenuItem onSelect={() => onSearchChange("")}>
+                <Search aria-hidden="true" />
+                {t("Search in chat")}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem onSelect={() => setRightPanel("details")}>
               <Users />
               {t("View profile")}
-              <DropdownMenuShortcut>⌘P</DropdownMenuShortcut>
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setThemeOpen(true)}>
               <Palette />
               {t("Chat theme")}
-              <Badge variant="cyan" className="ml-auto !text-[9px] !px-1.5">
-                <Sparkles className="size-2" /> new
-              </Badge>
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setScheduleOpen(true)}>
               <CalendarClock />
@@ -466,7 +500,8 @@ export function ChatHeader({
                 // where the user can choose "Save as PDF" from the print
                 // dialog. Avoids pulling in a PDF library client-side.
                 if (typeof window === "undefined") return;
-                const list = messages[chat.id] ?? [];
+                const list = useChatStore.getState().messages[chat.id] ?? [];
+                const profileCache = useChatStore.getState().profiles;
                 const meId = me?.id;
                 const resolveName = (uid: string) => {
                   if (uid === meId) return me?.name || "You";
@@ -511,6 +546,7 @@ export function ChatHeader({
                 </body></html>`;
                 const w = window.open("", "_blank");
                 if (w) {
+                  w.opener = null;
                   w.document.write(html);
                   w.document.close();
                   window.setTimeout(() => { if (!w.closed) w.print(); }, 300);
@@ -527,16 +563,15 @@ export function ChatHeader({
 
             <DropdownMenuSeparator />
 
+            {chat.type === "dm" && otherMemberId && (
             <DropdownMenuItem
               className="!text-rose-500 hover:!text-rose-400 focus:!text-rose-400 dark:!text-rose-400 dark:hover:!text-rose-300 font-medium"
-              onSelect={() => {
-                if (chat.type !== "dm" || !otherMemberId) return;
-                setBlockOpen(true);
-              }}
+              onSelect={() => setBlockOpen(true)}
             >
               <Ban />
               {t("Block contact")}
             </DropdownMenuItem>
+            )}
             <DropdownMenuItem
               className="!text-rose-500 hover:!text-rose-400 focus:!text-rose-400 dark:!text-rose-400 dark:hover:!text-rose-300 font-medium"
               onSelect={() => setReportOpen(true)}
@@ -554,6 +589,7 @@ export function ChatHeader({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      )}
 
       <ChatThemeDialog chatId={chat.id} open={themeOpen} onOpenChange={setThemeOpen} />
 
@@ -642,12 +678,10 @@ export function ChatHeader({
           // takes over the surface with an Unblock button.
         }}
       />
-    </div>
+    </header>
   );
 }
 
-/** A reusable glass confirmation modal with an icon, body, and a single
- *  destructive (rose) or primary (cyan) action button. */
 function GlassConfirmDialog({
   open,
   icon,
@@ -667,47 +701,40 @@ function GlassConfirmDialog({
   onCancel: () => void;
   onConfirm: () => void | Promise<void>;
 }) {
-  const [mounted, setMounted] = React.useState(false);
-  React.useEffect(() => setMounted(true), []);
-  if (!open || !mounted || typeof document === "undefined") return null;
-  const accentBgIcon = accent === "rose" ? "bg-rose-500/15 text-rose-400" : "bg-cyan-500/15 text-cyan-400";
-  const accentBtn =
-    accent === "rose"
-      ? "bg-rose-500 hover:bg-rose-500/90 text-white"
-      : "bg-cyan-500 hover:bg-cyan-500/90 text-white";
-  // Portal to <body> so a transformed/scrolled ancestor doesn't pull the
-  // overlay off-center.
-  return createPortal(
-    <div
-      onClick={onCancel}
-      className="fixed inset-0 z-[300] grid place-items-center bg-black/60 backdrop-blur-sm p-4 animate-in fade-in"
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm rounded-3xl glass-strong border border-border/60 p-5 shadow-floating animate-in zoom-in-95"
-      >
-        <div className={`mx-auto mb-2 size-12 rounded-2xl grid place-items-center ${accentBgIcon}`}>
+  const t = useT();
+  const { toast } = useToast();
+  const [pending, setPending] = React.useState(false);
+  const confirm = async () => {
+    setPending(true);
+    try {
+      await onConfirm();
+    } catch {
+      toast({ title: t("Something went wrong"), variant: "destructive" });
+    } finally {
+      setPending(false);
+    }
+  };
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && !pending && onCancel()}>
+      <DialogContent className="max-w-sm text-center">
+        <div aria-hidden="true" className={cn("mx-auto grid size-12 place-items-center rounded-2xl", accent === "rose" ? "bg-rose-500/15 text-rose-700 dark:text-rose-400" : "bg-primary/15 text-readable-accent")}>
           {icon}
         </div>
-        <h3 className="text-center text-base font-semibold">{title}</h3>
-        <div className="text-center text-xs text-muted-foreground mt-1 px-2">{body}</div>
-        <div className="flex gap-2 mt-4">
-          <Button variant="ghost" onClick={onCancel} className="flex-1">
-            Cancel
+        <DialogTitle>{title}</DialogTitle>
+        <DialogDescription className="[overflow-wrap:anywhere]">{body}</DialogDescription>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="ghost" onClick={onCancel} disabled={pending} className="min-h-11 flex-1 whitespace-normal">
+            {t("Cancel")}
           </Button>
-          <Button onClick={() => void onConfirm()} className={`flex-1 ${accentBtn}`}>
+          <Button variant={accent === "rose" ? "destructive" : "default"} onClick={() => void confirm()} disabled={pending} className="min-h-11 flex-1 whitespace-normal">
             {confirmLabel}
           </Button>
         </div>
-      </div>
-    </div>,
-    document.body
+      </DialogContent>
+    </Dialog>
   );
 }
 
-/** Minimal "Report this chat" dialog — captures a reason locally and shows
- *  an in-app confirmation. Persisting the report to a moderation queue is
- *  out of scope here. */
 function ReportDialog({
   open,
   onClose,
@@ -718,75 +745,17 @@ function ReportDialog({
   chatName: string;
 }) {
   const t = useT();
-  const [reason, setReason] = React.useState("");
-  const [sent, setSent] = React.useState(false);
-
-  React.useEffect(() => {
-    if (!open) {
-      setReason("");
-      setSent(false);
-    }
-  }, [open]);
-
-  const submit = () => {
-    if (!reason.trim()) return;
-    // For now: just acknowledge locally. When a moderation pipeline exists,
-    // POST to it here.
-    console.info("[report]", { chat: chatName, reason: reason.trim() });
-    setSent(true);
-    window.setTimeout(() => onClose(), 1400);
-  };
-
-  const [mounted, setMounted] = React.useState(false);
-  React.useEffect(() => setMounted(true), []);
-  if (!open || !mounted || typeof document === "undefined") return null;
-  return createPortal(
-    <div
-      onClick={onClose}
-      className="fixed inset-0 z-[300] grid place-items-center bg-black/60 backdrop-blur-sm p-4"
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm rounded-3xl glass-strong border border-border/60 p-5 shadow-floating"
-      >
-        <div className="mx-auto mb-2 size-12 rounded-2xl bg-rose-500/15 text-rose-400 grid place-items-center">
-          <Flag className="size-5" />
-        </div>
-        <h3 className="text-center text-base font-semibold">{t("Report chat")}</h3>
-        <p className="text-center text-xs text-muted-foreground mt-1">
-          {t("Tell us what's wrong with")} <strong>{chatName}</strong>.
-        </p>
-        {sent ? (
-          <p className="text-center text-sm mt-4 text-emerald-400">
-            {t("Thanks — your report has been sent.")}
-          </p>
-        ) : (
-          <>
-            <textarea
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              rows={3}
-              placeholder={t("What happened?")}
-              className="w-full rounded-2xl glass-subtle px-4 py-3 text-sm outline-none resize-none mt-4 focus:ring-2 focus:ring-rose-400/60"
-              autoFocus
-            />
-            <div className="flex gap-2 mt-3">
-              <Button variant="ghost" onClick={onClose} className="flex-1">
-                {t("Cancel")}
-              </Button>
-              <Button
-                onClick={submit}
-                disabled={!reason.trim()}
-                className="flex-1 bg-rose-500 hover:bg-rose-500/90 text-white"
-              >
-                {t("Submit")}
-              </Button>
-            </div>
-          </>
-        )}
-      </div>
-    </div>,
-    document.body
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent className="max-w-sm">
+        <DialogTitle className="pe-8">{t("Report chat")}</DialogTitle>
+        <DialogDescription className="[overflow-wrap:anywhere]">
+          <bdi className="font-medium text-foreground">{chatName}</bdi>
+          <span className="mt-1 block">{t("In-app reporting is currently unavailable.")}</span>
+        </DialogDescription>
+        <Button variant="glass" className="min-h-11 justify-self-end" onClick={onClose}>{t("Close")}</Button>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -802,50 +771,26 @@ function ConfirmChatDeletionDialog({
   onConfirm: () => void | Promise<void>;
 }) {
   const t = useT();
-  const [mounted, setMounted] = React.useState(false);
-  React.useEffect(() => setMounted(true), []);
-  if (!open || !mounted || typeof document === "undefined") return null;
-  return createPortal(
-    <div
-      onClick={onClose}
-      className="fixed inset-0 z-[300] grid place-items-center bg-black/60 backdrop-blur-sm p-4"
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-sm rounded-3xl glass-strong border border-border/60 p-5 shadow-floating"
-      >
-        <div className="mx-auto mb-2 size-12 rounded-2xl bg-rose-500/15 text-rose-400 grid place-items-center">
-          <Trash2 className="size-5" />
-        </div>
-        <h3 className="text-center text-base font-semibold">{t("Delete chat?")}</h3>
-        <p className="text-center text-xs text-muted-foreground mt-1 px-2">
-          {t("This permanently removes")} <strong>{chatName}</strong>{" "}
-          {t("and every message inside it for everyone. This can't be undone.")}
-        </p>
-        <div className="flex gap-2 mt-4">
-          <Button variant="ghost" onClick={onClose} className="flex-1">
-            {t("Cancel")}
-          </Button>
-          <Button
-            onClick={() => void onConfirm()}
-            className="flex-1 bg-rose-500 hover:bg-rose-500/90 text-white"
-          >
-            {t("Delete chat")}
-          </Button>
-        </div>
-      </div>
-    </div>,
-    document.body
+  return (
+    <GlassConfirmDialog
+      open={open}
+      icon={<Trash2 className="size-5" />}
+      title={t("Delete chat?")}
+      body={<>{t("This permanently removes")} <strong>{chatName}</strong>{" "}{t("and every message inside it for everyone. This can't be undone.")}</>}
+      confirmLabel={t("Delete chat")}
+      onCancel={onClose}
+      onConfirm={onConfirm}
+    />
   );
 }
 
-export function PinnedBar({ pinned }: { pinned?: string }) {
-  if (!pinned) return null;
+export function PinnedBar({ label, onJump }: { label: string; onJump: () => void }) {
+  const t = useT();
   return (
-    <div className="flex items-center gap-2 px-4 py-2 border-b border-border/40 bg-card/60 dark:bg-card/55 backdrop-blur-xl backdrop-saturate-180 text-xs">
-      <PinIcon className="size-3.5 text-amber-400" />
-      <span className="text-muted-foreground line-clamp-1 flex-1">Pinned: {pinned}</span>
-      <button className="text-cyan-400 hover:underline text-[11px]">view all</button>
-    </div>
+    <button type="button" onClick={onJump} className="glass-subtle flex min-h-11 min-w-0 shrink-0 items-center gap-2 border-x-0 border-t-0 px-4 text-start text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+      <PinIcon aria-hidden="true" className="size-4 shrink-0 text-readable-accent" />
+      <span className="shrink-0 font-medium">{t("Pinned")}</span>
+      <bdi className="min-w-0 truncate text-muted-foreground">{label}</bdi>
+    </button>
   );
 }

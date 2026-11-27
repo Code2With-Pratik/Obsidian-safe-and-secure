@@ -38,27 +38,29 @@ export async function POST(req: Request) {
   if (!isCallParticipant(session, user.id)) {
     return NextResponse.json({ error: "Not a participant in this call" }, { status: 403 });
   }
-  if (session.status !== "ringing" && session.status !== "active") {
+  const scheduled = session.status === "scheduled" && session.scheduled_for &&
+    Date.parse(session.scheduled_for) <= Date.now();
+  if (!scheduled && session.status !== "ringing" && session.status !== "active") {
     return NextResponse.json({ error: "Call is no longer available" }, { status: 410 });
   }
 
   const joined: string[] = Array.isArray(session.joined) ? session.joined : [];
   if (!joined.includes(user.id)) joined.push(user.id);
 
-  const wasRinging = session.status === "ringing";
-
   const { data: updated, error: updErr } = await supabase
     .from("call_sessions")
     .update({
       joined,
-      status: wasRinging ? "active" : session.status,
+      status: "active",
       connected_at: session.connected_at ?? new Date().toISOString()
     })
     .eq("id", sessionId)
+    .eq("status", session.status)
+    .eq("joined", `{${(session.joined ?? []).join(",")}}`)
     .select("*")
     .single();
   if (updErr) {
-    return NextResponse.json({ error: updErr.message }, { status: 500 });
+    return NextResponse.json({ error: "Call state changed. Try joining again." }, { status: 409 });
   }
 
   // Tell everyone else on the call.

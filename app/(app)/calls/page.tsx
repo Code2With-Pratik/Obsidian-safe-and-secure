@@ -174,6 +174,9 @@ export default function CallsPage() {
   const router = useRouter();
   const startDM = useChatStore((s) => s.startDM);
   const startCall = useUIStore((s) => s.startCall);
+  const startSession = useCallStore((s) => s.start);
+  const joinSession = useCallStore((s) => s.accept);
+  const [callError, setCallError] = React.useState(false);
   const callHistoryRaw = useCallStore((s) => s.history);
   const callUpcoming = useCallStore((s) => s.upcoming);
   const stats = useCallStore((s) => s.stats);
@@ -224,7 +227,12 @@ export default function CallsPage() {
     }));
   }, [callUpcoming]);
 
-  const joinScheduled = (u: UpcomingCall) => {
+  const joinScheduled = async (u: UpcomingCall) => {
+    setCallError(false);
+    if (!await joinSession(u.id)) {
+      setCallError(true);
+      return;
+    }
     startCall({
       chatId: u.chatId,
       name: u.title,
@@ -242,9 +250,13 @@ export default function CallsPage() {
    *  phone / video icons on a row. */
   const callUser = async (entry: HistoryEntry, video: boolean) => {
     if (!entry.counterpartyId) return;
+    setCallError(false);
     const result = await startDM(entry.counterpartyId);
     const chatId = result.data?.id;
-    if (!chatId) return;
+    if (!chatId || !await startSession({ chatId, video })) {
+      setCallError(true);
+      return;
+    }
     startCall({
       chatId,
       name: entry.name,
@@ -268,6 +280,7 @@ export default function CallsPage() {
           <h1 className="text-4xl md:text-5xl font-display font-semibold tracking-tight">
             <span className="neon-text">{t("Calls & meetings")}</span>
           </h1>
+          {callError && <p role="alert" className="mt-3 text-sm text-destructive">{t("Unable to connect to the call")}</p>}
           <p className="text-muted-foreground mt-2 max-w-xl">
             {t("Crystal-clear voice and video. AI noise cancellation, live captions, and floating mini calls — all built in.")}
           </p>

@@ -15,7 +15,7 @@ const buttonVariants = cva(
         gradient:
           "text-white bg-gradient-to-tr from-violet-700 via-fuchsia-700 to-cyan-700 shadow-glow hover:brightness-105",
         glass:
-          "glass text-foreground hover:bg-foreground/5",
+          "glass-subtle text-foreground hover:brightness-95 dark:hover:brightness-110",
         outline:
           "border border-border bg-transparent hover:bg-foreground/5",
         secondary:
@@ -32,6 +32,7 @@ const buttonVariants = cva(
         lg: "h-12 rounded-2xl px-6 text-base",
         xl: "h-14 rounded-2xl px-8 text-base",
         icon: "h-10 w-10 rounded-xl",
+        "icon-touch": "size-11 shrink-0 rounded-xl [&_svg]:size-5 [&_svg]:stroke-2",
         "icon-sm": "h-8 w-8 rounded-lg"
       }
     },

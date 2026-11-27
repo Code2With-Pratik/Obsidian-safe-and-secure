@@ -146,7 +146,8 @@ export const viewport: Viewport = {
   ],
   colorScheme: "dark light",
   width: "device-width",
-  initialScale: 1
+  initialScale: 1,
+  interactiveWidget: "resizes-content"
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {

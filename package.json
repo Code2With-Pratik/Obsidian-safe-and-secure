@@ -15,7 +15,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test:agent": "node --test tests/agent-readiness.test.mjs",
     "test:privacy": "node --test tests/privacy-features.test.mjs",

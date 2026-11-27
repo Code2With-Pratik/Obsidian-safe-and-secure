@@ -3,6 +3,9 @@ import { type EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { SITE_URL } from "@/lib/site-config";
 
+const callbackDestinations = new Set(["/chats", "/username", "/reset-password"]);
+const callbackOtpTypes = new Set(["signup", "invite", "magiclink", "recovery", "email_change", "email"]);
+
 /**
  * /auth/callback — destination of every Supabase OAuth redirect
  * and email magic/recovery link.
@@ -12,17 +15,9 @@ export async function GET(request: Request) {
 
   const code = url.searchParams.get("code");
   const token_hash = url.searchParams.get("token_hash");
-  const type = url.searchParams.get("type") as EmailOtpType | null;
+  const type = url.searchParams.get("type");
   const next = url.searchParams.get("next");
-  const destination = new URL("/chats", SITE_URL);
-  const candidate = next?.startsWith("/") && URL.canParse(next, SITE_URL)
-    ? new URL(next, SITE_URL)
-    : null;
-  if (candidate?.origin === destination.origin) {
-    destination.pathname = candidate.pathname;
-    destination.search = candidate.search;
-    destination.hash = candidate.hash;
-  }
+  const destination = new URL(next && callbackDestinations.has(next) ? next : "/chats", SITE_URL);
 
   const providerError =
     url.searchParams.get("error_description") ??
@@ -37,7 +32,7 @@ export async function GET(request: Request) {
     );
   }
 
-  if (!code && !(token_hash && type)) {
+  if (!code && !(token_hash && type && callbackOtpTypes.has(type))) {
     return NextResponse.redirect(new URL("/login?error=Invalid+or+missing+recovery+token", SITE_URL));
   }
 
@@ -58,9 +53,9 @@ export async function GET(request: Request) {
     );
   }
 
-  if (token_hash && type) {
+  if (token_hash && type && callbackOtpTypes.has(type)) {
     const { error } = await supabase.auth.verifyOtp({
-      type,
+      type: type as EmailOtpType,
       token_hash,
     });
 

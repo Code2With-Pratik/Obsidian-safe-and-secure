@@ -21,12 +21,12 @@ export function IncomingCallModal() {
   const accept = useCallStore((s) => s.accept);
   const decline = useCallStore((s) => s.decline);
   const watchSession = useCallStore((s) => s.watchSession);
-  const setOutgoing = useCallStore((s) => s.setOutgoing);
   const startCall = useUIStore((s) => s.startCall);
   const router = useRouter();
   const t = useT();
 
   const [mounted, setMounted] = React.useState(false);
+  const [failedSession, setFailedSession] = React.useState<string | null>(null);
   React.useEffect(() => setMounted(true), []);
 
   // Subscribe to the session channel as soon as we have an incoming ring so
@@ -85,13 +85,10 @@ export function IncomingCallModal() {
 
   const onAccept = async () => {
     const snapshot: IncomingCall = incoming;
-    await accept(snapshot.sessionId);
-    setOutgoing({
-      sessionId: snapshot.sessionId,
-      chatId: snapshot.chatId,
-      roomName: snapshot.roomName,
-      kind: snapshot.kind
-    });
+    if (!await accept(snapshot.sessionId)) {
+      setFailedSession(snapshot.sessionId);
+      return;
+    }
     // Hydrate the legacy ActiveCall state so /calls/active renders the
     // existing chrome (timer, top bar, mini-call return-to).
     startCall({
@@ -119,6 +116,11 @@ export function IncomingCallModal() {
         exit={{ opacity: 0 }}
         className="fixed inset-0 z-[400] grid place-items-center bg-black/70 backdrop-blur-sm p-4"
       >
+        {failedSession === incoming.sessionId && (
+          <p role="alert" className="absolute top-5 glass-strong rounded-xl p-3 text-sm">
+            {t("Unable to connect to the call")}
+          </p>
+        )}
         <motion.div
           initial={{ scale: 0.95, y: 16, opacity: 0 }}
           animate={{ scale: 1, y: 0, opacity: 1 }}

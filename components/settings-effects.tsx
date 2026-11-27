@@ -4,18 +4,18 @@ import * as React from "react";
 import { useTheme } from "next-themes";
 import { ACCENTS, useSettingsStore } from "@/store/use-settings-store";
 import { RTL_LANGS, useLanguage } from "@/lib/i18n";
+import { applyGlassIntensity } from "@/lib/glass";
 
 /**
  * Applies live appearance settings to the document:
  *  - accent  → rewrites the `--primary` / `--ring` HSL tokens app-wide
- *  - glass   → sets `--glass-scale` (consumed by the .glass* blur calc())
+ *  - glass   → updates the material tokens without rendering the app tree
  *  - reduce-motion → toggles a `.reduce-motion` class
  */
 export function SettingsEffects() {
   const { resolvedTheme } = useTheme();
   const accent = useSettingsStore((s) => s.accent);
   const font = useSettingsStore((s) => s.font);
-  const glass = useSettingsStore((s) => s.glass);
   const reduceMotion = useSettingsStore((s) => s.reduceMotion);
   const language = useLanguage();
 
@@ -50,16 +50,20 @@ export function SettingsEffects() {
     }
   }, [font]);
 
-  // Glass intensity → scale factor. 80 (the default) maps to 1.0; 0 removes
-  // the blur entirely, 100 pushes it a touch further.
   React.useEffect(() => {
-    const scale = glass / 80;
-    document.documentElement.style.setProperty("--glass-scale", String(scale));
-  }, [glass]);
+    applyGlassIntensity(useSettingsStore.getState().glass);
+    return useSettingsStore.subscribe((state, previous) => {
+      if (state.glass !== previous.glass) applyGlassIntensity(state.glass);
+    });
+  }, []);
 
   // Reduce motion → CSS class (kills CSS animations/transitions).
   React.useEffect(() => {
-    document.documentElement.classList.toggle("reduce-motion", reduceMotion);
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => document.documentElement.classList.toggle("reduce-motion", reduceMotion || preference.matches);
+    update();
+    preference.addEventListener("change", update);
+    return () => preference.removeEventListener("change", update);
   }, [reduceMotion]);
 
   // Language → document lang + text direction (RTL for Arabic).

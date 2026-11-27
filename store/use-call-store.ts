@@ -103,7 +103,7 @@ interface CallState {
   watchSession: (sessionId: string) => void;
   unwatchSession: () => void;
 
-  accept: (sessionId: string) => Promise<void>;
+  accept: (sessionId: string) => Promise<OutgoingCall | null>;
   decline: (sessionId: string) => Promise<void>;
   end: (sessionId: string) => Promise<void>;
   /**
@@ -349,12 +349,23 @@ export const useCallStore = create<CallState>((set, get) => ({
   },
 
   accept: async (sessionId) => {
-    await fetch("/api/calls/accept", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sessionId })
-    });
-    set({ incoming: null });
+    try {
+      const response = await fetch("/api/calls/accept", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sessionId })
+      });
+      if (!response.ok) return null;
+      const { session } = await response.json() as {
+        session: { id: string; chat_id: string; room_name: string; kind: OutgoingCall["kind"] };
+      };
+      const outgoing = { sessionId: session.id, chatId: session.chat_id, roomName: session.room_name, kind: session.kind };
+      set({ incoming: null, outgoing });
+      get().watchSession(outgoing.sessionId);
+      return outgoing;
+    } catch {
+      return null;
+    }
   },
 
   decline: async (sessionId) => {

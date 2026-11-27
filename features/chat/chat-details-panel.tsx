@@ -185,7 +185,7 @@ export function ChatDetailsPanel({ chat }: { chat: Chat }) {
   // 1024px (lg) so the docked panel kicks in on standard laptops too —
   // the previous 1280 threshold made the panel overlay the thread at any
   // common 1366/1440 window that wasn't fullscreen.
-  const isDesktop = useMediaQuery("(min-width: 1024px)");
+  const isDesktop = useMediaQuery("(min-width: 1280px)");
   const meId = useAuthStore((s) => s.user?.id);
 
   // Resolve the DM partner — for groups/channels we render the chat's own
@@ -625,14 +625,14 @@ export function ChatDetailsPanel({ chat }: { chat: Chat }) {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
           onClick={() => setRight(null)}
-          className="fixed inset-0 z-[90] bg-black/40 backdrop-blur-sm lg:hidden"
+          className="fixed inset-0 z-[90] bg-black/40 xl:hidden"
         />
         <motion.aside
           initial={{ x: "100%" }}
           animate={{ x: 0 }}
           exit={{ x: "100%" }}
           transition={{ type: "spring", stiffness: 320, damping: 34 }}
-          className="fixed inset-0 z-[91] w-full border-l border-border/40 bg-card/95 backdrop-blur-2xl lg:hidden"
+          className="glass-strong fixed inset-0 z-[91] w-full border-y-0 border-e-0 xl:hidden"
         >
           <div className="w-full h-full flex flex-col">{body}</div>
         </motion.aside>
@@ -664,7 +664,7 @@ export function ChatDetailsPanel({ chat }: { chat: Chat }) {
         animate={{ width: 380, opacity: 1 }}
         exit={{ width: 0, opacity: 0 }}
         transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
-        className="hidden lg:block shrink-0 overflow-hidden border-l border-border/40 bg-card/40 backdrop-blur-2xl"
+        className="glass-chrome hidden shrink-0 overflow-hidden border-y-0 border-e-0 xl:block"
       >
         <div className="w-[380px] h-full flex flex-col">{body}</div>
       </motion.aside>

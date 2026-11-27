@@ -27,16 +27,17 @@ export function MobileNav() {
   const t = useT();
 
   return (
-    <nav className="md:hidden fixed bottom-3 left-3 right-3 z-40 rounded-3xl glass glass-specular px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-      <div className="flex items-center justify-around">
+    <nav aria-label={t("Navigation")} className="md:hidden fixed bottom-[calc(0.625rem+env(safe-area-inset-bottom,0px))] inset-x-2 z-40 rounded-2xl glass-floating px-1 py-1.5">
+      <div className="grid grid-cols-5 items-center">
         {items.map((it) => {
           const active = pathname?.startsWith(it.href);
           return (
             <Link
               key={it.href}
               href={it.href}
+              aria-current={active ? "page" : undefined}
               className={cn(
-                "relative flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-xl min-w-[56px]",
+                "relative flex min-h-11 min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl px-0.5 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                 active ? "text-foreground" : "text-muted-foreground"
               )}
             >
@@ -47,8 +48,8 @@ export function MobileNav() {
                   transition={{ type: "spring", stiffness: 300, damping: 28 }}
                 />
               )}
-              <it.icon className="relative size-5" />
-              <span className="relative text-[10px] font-medium">{t(it.label)}</span>
+              <it.icon aria-hidden="true" className="relative size-5 shrink-0" />
+              <span className="relative w-full truncate text-center text-[10px] font-medium">{t(it.label)}</span>
             </Link>
           );
         })}

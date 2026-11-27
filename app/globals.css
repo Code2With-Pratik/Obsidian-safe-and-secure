@@ -29,18 +29,31 @@
     --ring: 262 83% 58%;
     --radius: 0.85rem;
 
-    /* Glass tokens */
-    --glass-bg: 0 0% 100% / 0.62;
-    --glass-border: 0 0% 100% / 0.75;
-    --glass-stroke: 240 10% 92% / 0.7;
+    /* The static values match the persisted 80% default before hydration. */
+    --glass-intensity: 0.8;
+    --glass-optics: 0.896;
+    --glass-blur: calc(12px + 24px * var(--glass-optics));
+    --glass-saturation: calc(110% + 50% * var(--glass-optics));
+    --glass-surface-color: 240 32% 98%;
+    --glass-surface-alpha: calc(0.9 - 0.10 * var(--glass-optics));
+    --glass-border-color: 225 18% 32%;
+    --glass-border-alpha: calc(0.13 + 0.05 * var(--glass-optics));
+    --glass-highlight-alpha: calc(0.28 + 0.44 * var(--glass-optics));
+    --glass-reflection-strength: calc(0.12 + 0.24 * var(--glass-optics));
+    --glass-shadow-alpha: calc(0.08 + 0.08 * var(--glass-optics));
+    --glass-inner-shadow: inset 0 1px 0 hsl(0 0% 100% / var(--glass-highlight-alpha));
+    --glass-outer-shadow: 0 10px 26px -15px hsl(230 30% 6% / var(--glass-shadow-alpha));
+    --mobile-nav-clearance: calc(4.9rem + env(safe-area-inset-bottom, 0px));
+    --app-viewport-height: 100vh;
 
     --font-sans: var(--font-arima, system-ui), "Segoe UI", sans-serif;
     --font-display: var(--font-sans);
     --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
-    /* Glass blur multiplier — driven by the "Glass intensity" setting.
-       1 = default; SettingsEffects rewrites it live. */
-    --glass-scale: 1;
+  }
+
+  @supports (height: 100dvh) {
+    :root { --app-viewport-height: 100dvh; }
   }
 
   .dark {
@@ -64,9 +77,13 @@
     --input: 240 14% 22%;
     --ring: 262 90% 68%;
 
-    --glass-bg: 0 0% 8% / 0.58;
-    --glass-border: 0 0% 30% / 0.55;
-    --glass-stroke: 0 0% 22% / 0.7;
+    --glass-surface-color: 230 18% 8%;
+    --glass-surface-alpha: calc(0.95 - 0.07 * var(--glass-optics));
+    --glass-border-color: 225 32% 85%;
+    --glass-border-alpha: calc(0.14 + 0.09 * var(--glass-optics));
+    --glass-highlight-alpha: calc(0.08 + 0.17 * var(--glass-optics));
+    --glass-reflection-strength: calc(0.018 + 0.045 * var(--glass-optics));
+    --glass-shadow-alpha: calc(0.28 + 0.16 * var(--glass-optics));
   }
 
   * {
@@ -103,57 +120,82 @@
 }
 
 @layer components {
-  /* Glassmorphism surfaces — iOS / VisionOS-inspired vibrancy */
-  .glass {
-    background: hsl(var(--glass-bg));
-    backdrop-filter: blur(calc(28px * var(--glass-scale, 1))) saturate(180%) contrast(110%);
-    -webkit-backdrop-filter: blur(calc(28px * var(--glass-scale, 1))) saturate(180%) contrast(110%);
-    border: 1px solid hsl(var(--glass-border));
-    box-shadow:
-      0 10px 40px -8px rgba(0, 0, 0, 0.22),
-      0 1px 0 0 rgba(255, 255, 255, 0.04),
-      inset 0 1px 0 0 rgba(255, 255, 255, 0.10),
-      inset 0 -1px 0 0 rgba(0, 0, 0, 0.06);
-  }
-
-  .dark .glass,
-  .dark .glass-strong,
-  .dark .glass-subtle {
-    border-color: hsl(var(--glass-border));
+  /* Background layers and edge highlights composite under fully opaque content. */
+  :is(.glass, .glass-strong, .glass-subtle, .glass-chrome, .glass-floating, .glass-composer) {
+    --material-alpha: var(--glass-surface-alpha);
+    --material-blur: var(--glass-blur);
+    --material-shadow: var(--glass-outer-shadow);
+    --material-reflection: var(--glass-reflection-strength);
+    background-color: hsl(var(--glass-surface-color));
+    background-image: radial-gradient(
+      120% 100% at 14% 0%,
+      hsl(0 0% 100% / var(--material-reflection)),
+      transparent 68%
+    );
+    border: 1px solid hsl(var(--glass-border-color) / var(--glass-border-alpha));
+    box-shadow: var(--glass-inner-shadow), var(--material-shadow);
   }
 
   .glass-strong {
-    background: hsl(var(--card) / 0.72);
-    backdrop-filter: blur(calc(40px * var(--glass-scale, 1))) saturate(190%) contrast(115%);
-    -webkit-backdrop-filter: blur(calc(40px * var(--glass-scale, 1))) saturate(190%) contrast(115%);
-    border: 1px solid hsl(var(--glass-stroke));
-    box-shadow:
-      0 24px 60px -16px rgba(0, 0, 0, 0.45),
-      inset 0 1px 0 0 rgba(255, 255, 255, 0.12),
-      inset 0 -1px 0 0 rgba(0, 0, 0, 0.08);
+    --material-alpha: min(1, var(--glass-surface-alpha) + 0.095);
+    --material-shadow: 0 18px 50px -18px hsl(230 30% 6% / var(--glass-shadow-alpha));
   }
 
+  .glass-chrome {
+    --material-alpha: min(1, var(--glass-surface-alpha) + 0.04);
+    --material-blur: calc(var(--glass-blur) * 0.72);
+  }
+
+  .glass-floating {
+    --material-blur: calc(var(--glass-blur) + 4px);
+    --material-shadow: 0 14px 38px -14px hsl(230 30% 6% / var(--glass-shadow-alpha));
+  }
+
+  .glass-composer {
+    --material-alpha: min(1, var(--glass-surface-alpha) + 0.065);
+    --material-blur: calc(var(--glass-blur) * 0.82);
+  }
+
+  /* Child surfaces borrow the parent material, using a tint without a second filter. */
   .glass-subtle {
-    background: hsl(var(--card) / 0.45);
-    backdrop-filter: blur(calc(20px * var(--glass-scale, 1))) saturate(160%);
-    -webkit-backdrop-filter: blur(calc(20px * var(--glass-scale, 1))) saturate(160%);
-    border: 1px solid hsl(var(--border) / 0.5);
-    box-shadow:
-      inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+    --material-reflection: calc(var(--glass-reflection-strength) * 0.55);
+    --material-shadow: 0 0 0 transparent;
+    background-color: hsl(var(--glass-surface-color) / 0.84);
   }
 
-  /* iOS specular highlight — a thin gloss across the top edge of any glass surface */
-  .glass-specular { position: relative; }
-  .glass-specular::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    background:
-      linear-gradient(180deg, rgba(255,255,255,0.18) 0%, rgba(255,255,255,0.04) 18%, transparent 40%);
-    mix-blend-mode: overlay;
-    opacity: 0.85;
+  .glass-specular {
+    --material-reflection: calc(var(--glass-reflection-strength) * 1.25);
+  }
+
+  @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    :is(.glass, .glass-strong, .glass-chrome, .glass-floating, .glass-composer) {
+      background-color: hsl(var(--glass-surface-color) / var(--material-alpha));
+      -webkit-backdrop-filter: blur(var(--material-blur)) saturate(var(--glass-saturation));
+      backdrop-filter: blur(var(--material-blur)) saturate(var(--glass-saturation));
+    }
+  }
+
+  @media (update: slow) {
+    :is(.glass, .glass-strong, .glass-chrome, .glass-floating, .glass-composer) {
+      --material-blur: 8px;
+      --material-alpha: 0.98;
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+    :is(.glass, .glass-strong, .glass-subtle, .glass-chrome, .glass-floating, .glass-composer) {
+      background-color: hsl(var(--glass-surface-color));
+      background-image: none;
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+      box-shadow: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    :is(.glass, .glass-strong, .glass-subtle, .glass-chrome, .glass-floating, .glass-composer) {
+      border-color: CanvasText;
+    }
   }
 
   /* Aurora background canvas */

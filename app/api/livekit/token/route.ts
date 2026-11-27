@@ -35,10 +35,10 @@ export async function POST(req: Request) {
   }
   const { roomName } = body.data;
   const room = roomPattern.exec(roomName);
-  if (!room || (room[1] === "ghost" && room[3])) {
+  if (!room || (room[1] === "ghost" ? !!room[3] : !room[3])) {
     return NextResponse.json({ error: "Valid room name required" }, { status: 400 });
   }
-  const [, kind, roomId, sessionSuffix] = room;
+  const [, kind, roomId] = room;
 
   const apiKey = process.env.LIVEKIT_API_KEY;
   const apiSecret = process.env.LIVEKIT_API_SECRET;
@@ -81,27 +81,24 @@ export async function POST(req: Request) {
       seed: membership.ghost_seed
     });
   } else {
-    if (sessionSuffix) {
-      const { data: session } = await supabase
+    const { data: session } = await supabase
         .from("call_sessions")
-        .select("initiator_id, participants")
+        .select("initiator_id, participants, joined")
         .eq("room_name", roomName)
         .eq("chat_id", roomId)
         .in("status", ["ringing", "active"])
         .maybeSingle();
-      if (!session || !isCallParticipant(session, user.id)) {
-        return NextResponse.json({ error: "Not a participant in this call" }, { status: 403 });
-      }
-    } else {
-      const { data: membership } = await supabase
-        .from("chat_members")
-        .select("user_id")
-        .eq("chat_id", roomId)
-        .eq("user_id", user.id)
-        .maybeSingle();
-      if (!membership) {
-        return NextResponse.json({ error: "Not a member of this chat" }, { status: 403 });
-      }
+    if (!session || !isCallParticipant(session, user.id) || !session.joined?.includes(user.id)) {
+      return NextResponse.json({ error: "Not a participant in this call" }, { status: 403 });
+    }
+    const { data: blocks, error: blockError } = await supabase.from("blocked_users")
+      .select("blocked_id, blocker_id")
+      .or(`blocker_id.eq.${user.id},blocked_id.eq.${user.id}`);
+    const peers = new Set([session.initiator_id, ...session.joined]);
+    if (blockError || blocks?.some((block) =>
+      peers.has(block.blocker_id === user.id ? block.blocked_id : block.blocker_id)
+    )) {
+      return NextResponse.json({ error: "Call unavailable" }, { status: 403 });
     }
 
     const { data: profile } = await supabase

@@ -9,6 +9,7 @@ import { CALL_FILTERS } from "@/features/calls/call-controls";
 import { LiveCallControls } from "@/features/calls/live-call-controls";
 import { RoomEvent } from "livekit-client";
 import { useMaybeRoomContext } from "@livekit/components-react";
+import { useCallConnectionError } from "@/components/layout/call-session-provider";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useUIStore } from "@/store/use-ui-store";
@@ -32,9 +33,9 @@ function Timer01() {
 
 export default function ActiveCall() {
   const t = useT();
+  const connectionFailed = useCallConnectionError();
   const router = useRouter();
   const activeCall = useUIStore((s) => s.activeCall);
-  const startCall = useUIStore((s) => s.startCall);
   const endCall = useUIStore((s) => s.endCall);
   const setMiniCallOpen = useUIStore((s) => s.setMiniCallOpen);
   // Live session (set by the caller via /api/calls/start or by the recipient
@@ -47,44 +48,13 @@ export default function ActiveCall() {
   const filterCss =
     CALL_FILTERS.find((f) => f.id === filterId)?.css ?? "none";
 
-  // If someone lands on /calls/active without an active call (e.g. deep link),
-  // create a demo call so the page renders meaningfully.
-  // Runs ONCE on mount — otherwise `endCall()` clearing `activeCall` would
-  // immediately re-trigger this effect and spawn a phantom demo call while
-  // the route change is still in flight (visible as a "ghost call" glitch
-  // before redirecting).
-  React.useEffect(() => {
-    if (!useUIStore.getState().activeCall) {
-      startCall({
-        chatId: "c1",
-        name: "Kai Nakamura",
-        avatar: "https://api.dicebear.com/9.x/notionists/svg?backgroundType=gradientLinear&backgroundColor=8b5cf6,ec4899,22d3ee,a3e635,fbbf24,fb923c,60a5fa,f472b6&radius=18&seed=kai",
-        video: true,
-        returnTo: "/calls"
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // After mount, if the call gets ended (activeCall becomes null) the page
-  // should leave this screen immediately. Otherwise the participants grid
-  // briefly renders mock tiles before the manual `router.push` lands —
-  // especially noticeable on multi-user calls.
-  const initialCallSeen = React.useRef(false);
-  // Remember where to go when the call ends. Captured while the call is live
-  // so it survives `endCall()` clearing `activeCall`. Defaults to the Calls
-  // tab, but a call started from a chat carries `returnTo: /chats/<id>` so
-  // ending drops the user back into that exact chat — not the calls list.
   const returnToRef = React.useRef("/calls");
   React.useEffect(() => {
     if (activeCall) {
-      initialCallSeen.current = true;
       returnToRef.current = activeCall.returnTo ?? "/calls";
       return;
     }
-    if (initialCallSeen.current) {
-      router.push(returnToRef.current);
-    }
+    router.replace(returnToRef.current);
   }, [activeCall, router]);
 
   // Always-current refs so the hang-up handler doesn't capture stale state
@@ -134,6 +104,18 @@ export default function ActiveCall() {
     }, 30_000);
     return () => window.clearTimeout(t);
   }, [outgoing, hasRemote, onHangup]);
+
+  if (!activeCall) return null;
+  if (connectionFailed) {
+    return (
+      <div className="grid min-h-[60dvh] place-items-center p-6 text-center">
+        <div className="glass-strong rounded-2xl p-6">
+          <p role="alert" className="mb-4 font-medium">{t("Unable to connect to the call")}</p>
+          <Button onClick={onHangup}>{t("End call")}</Button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     // Fullscreen overlay. The video stage fills the entire viewport from
@@ -219,7 +201,7 @@ export default function ActiveCall() {
           <span className="text-muted-foreground/60 hidden md:inline">·</span>
           <span className="hidden md:inline-flex text-xs text-muted-foreground items-center gap-1">
             <Lock className="size-3 text-emerald-400" />
-            {activeCall?.ghost ? t("Anonymous") : t("Encrypted")}
+            {activeCall?.ghost ? t("Anonymous") : t("Obsidian call")}
           </span>
         </motion.div>
 

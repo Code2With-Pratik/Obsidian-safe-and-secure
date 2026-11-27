@@ -158,7 +158,7 @@ export function ChatThread({ chat }: { chat: Chat }) {
           style={{ background: themeObj.bg }}
         />
       )}
-      <div className="relative flex h-full flex-col">
+      <div className="relative flex h-full min-h-0 flex-col">
         <ChatHeader
           chat={chat}
           search={search}
@@ -172,10 +172,17 @@ export function ChatThread({ chat }: { chat: Chat }) {
               : `No matches for "${searchQuery}"`}
           </div>
         )}
-        <PinnedBar pinned={pinned?.content} />
+        {pinned && (
+          <PinnedBar
+            label={pinned.content || t("Attachment")}
+            onJump={() => {
+              document.querySelector(`[data-message-id="${CSS.escape(pinned.id)}"]`)?.scrollIntoView({ block: "center" });
+            }}
+          />
+        )}
         <DisappearingBanner seconds={chat.disappearingSeconds ?? null} />
 
-        <ScrollArea className="flex-1 px-3 md:px-6 py-4 scroll-fade-y" key={theme}>
+        <ScrollArea className="min-h-0 flex-1 px-3 md:px-6 py-4 scroll-fade-y" key={theme}>
           {/* Full-width wrapper — earlier this was capped at 1200px and
               centered with `mx-auto`, which on wide displays (>1200px)
               clustered bubbles in the middle of the thread, leaving
@@ -347,6 +354,7 @@ function DisappearingBanner({ seconds }: { seconds: number | null }) {
 }
 
 function EmptyState() {
+  const t = useT();
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -356,9 +364,9 @@ function EmptyState() {
       <div className="size-16 rounded-3xl bg-gradient-to-br from-violet-500 to-cyan-400 grid place-items-center mb-4 shadow-glow">
         ✨
       </div>
-      <h3 className="font-semibold">A blank canvas</h3>
+      <h3 className="font-semibold">{t("A blank canvas")}</h3>
       <p className="text-sm text-muted-foreground max-w-sm mt-1">
-        Start the conversation. Messages are end-to-end encrypted in this thread.
+        {t("Send a message to start the conversation.")}
       </p>
     </motion.div>
   );
